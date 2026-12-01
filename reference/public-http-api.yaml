@@ -927,6 +927,9 @@ paths:
                         inBand:
                           state: staging
                           at: 0
+                        schemaDrift:
+                          state: unchanged
+                          at: 0
 
         '401':
           description: Unauthorized
@@ -2577,8 +2580,43 @@ components:
           $ref: '#/components/schemas/inband-state'
         telemetry:
           $ref: '#/components/schemas/dataset-telemetry'
+        schemaDrift:
+          $ref: '#/components/schemas/dataset-schema-drift'
       required:
         - id
+    dataset-schema-drift:
+      title: dataset-schema-drift
+      type: object
+      readOnly: true
+      description: What checking the dataset's loads against its schema has concluded. Each load is checked after it runs. Only present once a load has been checked; `at` is when that check finished.
+      properties:
+        state:
+          type: string
+          description: '`unchanged` when every load checked so far fit the schema. `drifted` when a load did not fit it; the dataset stays `drifted` until it is loaded with a new schema.'
+          enum:
+            - unchanged
+            - drifted
+        at:
+          $ref: '#/components/schemas/epoch-millis'
+        offset:
+          type: object
+          description: The offset of the load in which the drift was found. Only present when `state` is `drifted` and that load had an offset.
+          properties:
+            type:
+              type: string
+              enum:
+                - num
+                - str
+            value:
+              oneOf:
+                - type: number
+                - type: string
+          required:
+            - type
+            - value
+      required:
+        - state
+        - at
     dataset-telemetry:
       title: dataset-telemetry
       type: object
