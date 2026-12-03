@@ -934,6 +934,43 @@ paths:
           description: Pipeline not found
       operationId: get-pipelines-pipeline-id-status
       description: Get the status of the provided pipeline.
+  '/pipelines/{pipeline-id}/drift-status':
+    parameters:
+      - schema:
+          type: string
+        name: pipeline-id
+        in: path
+        required: true
+    get:
+      summary: Get the schema drift status of the pipeline datasets
+      tags: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/pipeline-drift-status'
+              examples:
+                example-1:
+                  value:
+                    id: '1'
+                    datasets:
+                      - id: string
+                        state: drifted
+                        at: 0
+                        offset:
+                          type: num
+                          value: 7
+                      - id: string
+                        state: unchanged
+                        at: 0
+        '401':
+          description: Unauthorized
+        '404':
+          description: Pipeline not found
+      operationId: get-pipelines-pipeline-id-drift-status
+      description: 'Get what checking the loads of the provided pipeline against the schemas of its datasets has concluded. Each load of a dataset is checked after it runs.'
   '/pipelines/{pipeline-id}/loads':
     parameters:
       - schema:
@@ -2579,6 +2616,60 @@ components:
           $ref: '#/components/schemas/dataset-telemetry'
       required:
         - id
+    pipeline-drift-status:
+      title: pipeline-drift-status
+      type: object
+      readOnly: true
+      description: The schema drift status of the datasets of a pipeline.
+      properties:
+        id:
+          type: string
+          description: The ID of the pipeline.
+        datasets:
+          type: array
+          description: The datasets of the pipeline that have had a load checked. A dataset none of whose loads has been checked is not listed.
+          items:
+            $ref: '#/components/schemas/dataset-drift-status'
+      required:
+        - id
+        - datasets
+    dataset-drift-status:
+      title: dataset-drift-status
+      type: object
+      readOnly: true
+      description: What checking the dataset's loads against its schema has concluded.
+      properties:
+        id:
+          type: string
+          description: The ID of the dataset.
+        state:
+          type: string
+          description: '`unchanged` when every load checked so far fit the schema. `drifted` when a load did not fit it; the dataset stays `drifted` until it is loaded with a new schema.'
+          enum:
+            - unchanged
+            - drifted
+        at:
+          $ref: '#/components/schemas/epoch-millis'
+        offset:
+          type: object
+          description: The offset of the load in which the drift was found. Only present when `state` is `drifted` and that load had an offset.
+          properties:
+            type:
+              type: string
+              enum:
+                - num
+                - str
+            value:
+              oneOf:
+                - type: number
+                - type: string
+          required:
+            - type
+            - value
+      required:
+        - id
+        - state
+        - at
     dataset-telemetry:
       title: dataset-telemetry
       type: object
