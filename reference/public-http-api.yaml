@@ -900,6 +900,53 @@ paths:
                   action: add
                   datasetIds:
                     - string
+  '/pipelines/{pipeline-id}/datasets/{dataset-id}':
+    parameters:
+      - schema:
+          type: string
+        name: pipeline-id
+        in: path
+        required: true
+      - schema:
+          type: string
+        name: dataset-id
+        in: path
+        required: true
+    post:
+      summary: Add a dataset to a pipeline
+      tags: []
+      operationId: post-pipelines-pipeline-id-datasets-dataset-id
+      description: |-
+        Add one dataset to the pipeline, with an initial write. Use
+        `PATCH /pipelines/{pipeline-id}/datasets` to add several datasets or to
+        choose the load parameters.
+      responses:
+        '200':
+          description: The dataset was added. No body.
+        '401':
+          description: Unauthorized
+        '404':
+          description: The pipeline or dataset was not found, or the dataset could not be added.
+          content:
+            text/plain:
+              schema:
+                type: string
+    delete:
+      summary: Remove a dataset from a pipeline
+      tags: []
+      operationId: delete-pipelines-pipeline-id-datasets-dataset-id
+      description: Remove one dataset from the pipeline.
+      responses:
+        '200':
+          description: The dataset was removed. No body.
+        '401':
+          description: Unauthorized
+        '404':
+          description: The pipeline or dataset was not found, or the dataset could not be removed.
+          content:
+            text/plain:
+              schema:
+                type: string
   '/pipelines/{pipeline-id}/details':
     parameters:
       - schema:
@@ -1239,6 +1286,121 @@ paths:
                     to also be on, otherwise a 400 will be returned.
               required:
                 - vectorize
+  '/pipelines/{pipeline-id}/advanced-options':
+    parameters:
+      - schema:
+          type: string
+        name: pipeline-id
+        in: path
+        required: true
+    put:
+      summary: Set a pipeline's advanced options
+      tags: []
+      operationId: put-pipelines-pipeline-id-advanced-options
+      description: Set the given advanced options; options left out are unchanged.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                columnNameStrategy:
+                  type: object
+                  required:
+                    - tableNamePostfix
+                  properties:
+                    tableNamePostfix:
+                      type: boolean
+                globalAbbreviationsEnabled:
+                  type: boolean
+      responses:
+        '204':
+          description: No Content
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
+        '401':
+          description: Unauthorized
+        '404':
+          description: Pipeline not found.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '422':
+          description: Semantic error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
+  '/pipelines/{pipeline-id}/webhook':
+    parameters:
+      - schema:
+          type: string
+        name: pipeline-id
+        in: path
+        required: true
+    put:
+      summary: Register a pipeline webhook
+      tags: []
+      operationId: put-pipelines-pipeline-id-webhook
+      description: |-
+        Register the HTTP POST request to send each time a standard load of the
+        pipeline succeeds, replacing any request registered before. The request
+        body is limited to 16 KiB. The pipeline is not checked: an unknown
+        pipeline id still gets 204.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/webhook-request'
+      responses:
+        '204':
+          description: No Content
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
+        '401':
+          description: Unauthorized
+        '422':
+          description: Semantic error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
+    get:
+      summary: Get a pipeline webhook
+      tags: []
+      operationId: get-pipelines-pipeline-id-webhook
+      description: Get the request sent each time a standard load of the pipeline succeeds.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/webhook-request'
+        '401':
+          description: Unauthorized
+        '404':
+          description: No webhook is registered for the pipeline. No body.
+    delete:
+      summary: Unregister a pipeline webhook
+      tags: []
+      operationId: delete-pipelines-pipeline-id-webhook
+      description: Stop sending a request when a standard load of the pipeline succeeds.
+      responses:
+        '204':
+          description: No Content, also when no webhook was registered.
+        '401':
+          description: Unauthorized
   '/pipelines/{pipeline-id}/encode':
     parameters:
       - schema:
@@ -2920,6 +3082,38 @@ components:
                         $ref: '#/components/schemas/reuse-previous-primary-key'
                       sampleParameters:
                         $ref: '#/components/schemas/initial-load-params-message-limit'
+    webhook-request:
+      title: webhook-request
+      description: An HTTP POST request to send when a pipeline event occurs.
+      type: object
+      required:
+        - url
+        - headers
+      properties:
+        url:
+          type: string
+          format: uri
+        headers:
+          type: array
+          items:
+            type: object
+            required:
+              - name
+              - value
+            properties:
+              name:
+                type: string
+              value:
+                type: string
+        body:
+          type: string
+          description: The request body. Omitted when the request has none.
+      example:
+        url: https://example.com/hooks/precog
+        headers:
+          - name: Authorization
+            value: Bearer abc123
+        body: '{"event":"load-succeeded"}'
     error-message:
       title: error-message
       type: object
