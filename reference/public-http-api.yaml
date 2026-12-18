@@ -3654,11 +3654,13 @@ components:
       properties:
         level:
           type: string
+          description: Matched case-insensitively.
           enum:
             - error
             - warn
             - info
             - debug
+            - trace
             - trace
         message:
           type: string
