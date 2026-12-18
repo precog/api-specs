@@ -1503,8 +1503,13 @@ paths:
         '204':
           description: No Content
         '400':
-          description: Bad Request
+          description: |-
+            An email address is invalid (plain-text message), or the request body is
+            not valid JSON (`error-message`).
           content:
+            text/plain:
+              schema:
+                type: string
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
@@ -2372,14 +2377,13 @@ components:
           maximum: 31
     pipeline-notification:
       title: ''
-      type: object
-      properties:
-        emails:
-          type: array
-          items:
-            type: string
-      required:
-        - emails
+      description: The email addresses to notify, as a bare JSON array.
+      type: array
+      items:
+        type: string
+        format: email
+      example:
+        - ops@example.com
     pipeline-status:
       title: ''
       type: object
