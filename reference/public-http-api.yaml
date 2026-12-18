@@ -30,6 +30,9 @@ paths:
                     - id: '1'
                       kindId: '12'
                       name: 'Shop name: MyShop'
+                      status:
+                        type: ready
+                        at: 1742922912239
         '401':
           description: Unauthorized
       operationId: get-sources
@@ -70,12 +73,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
-      description: Configure a new source.
+      description: |-
+        Configure a new source, either from a kind and config, or from a successful
+        source validation (see `POST /kinds/source/validations`).
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/connector'
+              oneOf:
+                - $ref: '#/components/schemas/connector'
+                - type: object
+                  required:
+                    - sourceValidationId
+                  properties:
+                    sourceValidationId:
+                      type: string
+                      description: The id returned by a successful source validation.
   '/sources/{source-id}/refresh':
     parameters:
       - schema:
@@ -106,18 +119,20 @@ paths:
       summary: Authenticate a source that needs authentication
       tags: []
       responses:
-        '202':
-          description: Accepted. Authentication attempt has been made. The source status will reflect the outcome of this operation.
+        '200':
+          description: OK. Authentication attempt has been made. The source status will reflect the outcome of this operation.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/connector'
+                $ref: '#/components/schemas/connector-listing'
         '400':
           description: The authentication values you provided are incompatible with the authentication strategy of the source's kind
         '401':
           description: Unauthorized
         '404':
           description: Source not found.
+        '500':
+          description: The authentication failed with an unexpected error.
       operationId: auth-source-by-id
       description: Authenticate a source. If the source is already authenticated - the authentication details are overwritten.
       requestBody:
@@ -1907,34 +1922,35 @@ components:
           $ref: '#/components/schemas/auth'
           writeOnly: true
         status:
-          type: object
-          required:
-            - type
-            - at
-          properties:
-            type:
-              oneOf:
-                - enum:
-                    - ready
-                    - input-required
-                    - user-action
-                    - authentication-required
-                    - loading
-                    - processing
-              type: string
-            message:
-              type: string
-            action:
-              $ref: '#/components/schemas/action'
-            at:
-              $ref: '#/components/schemas/epoch-millis'
-          readOnly: true
+          $ref: '#/components/schemas/source-status'
       required:
         - id
         - kindId
         - config
         - name
-        - status
+    source-status:
+      description: The status of a source. Only sources have a status; destinations do not.
+      type: object
+      readOnly: true
+      required:
+        - type
+        - at
+      properties:
+        type:
+          type: string
+          enum:
+            - ready
+            - input-required
+            - user-action
+            - authentication-required
+            - loading
+            - processing
+        message:
+          type: string
+        action:
+          $ref: '#/components/schemas/action'
+        at:
+          $ref: '#/components/schemas/epoch-millis'
     connector-listing:
       description: ''
       type: object
@@ -1950,6 +1966,8 @@ components:
         name:
           type: string
           minLength: 1
+        status:
+          $ref: '#/components/schemas/source-status'
       required:
         - id
         - kindId
