@@ -1990,9 +1990,15 @@ components:
           minLength: 1
         description:
           type: string
+        sensitive:
+          type: boolean
+          description: |-
+            Whether the uploaded file holds sensitive data. A sensitive upload is
+            stored encrypted and is redacted when the connector config is returned.
       required:
         - description
         - name
+        - sensitive
     kind-schema-dropdown-field:
       description: ''
       type: object
