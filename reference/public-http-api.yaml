@@ -2324,10 +2324,52 @@ components:
       properties:
         schedule:
           type: array
+          description: |-
+            Cron expressions. An empty list clears the schedule: the pipeline is not
+            loaded on a schedule.
           items:
             type: string
+        skippedWindows:
+          type: array
+          description: |-
+            Time windows, in UTC, during which the schedule does not fire even when a
+            cron expression would. Optional in requests (default empty); always
+            present in responses.
+          items:
+            $ref: '#/components/schemas/skipped-window'
+        ignoreOffsetOn:
+          type: string
+          description: |-
+            The day of the week, in UTC, on which the first scheduled load of the day
+            ignores the stored offset and performs a full load. Decoded
+            case-insensitively; omitted from responses when not set.
+          enum:
+            - monday
+            - tuesday
+            - wednesday
+            - thursday
+            - friday
+            - saturday
+            - sunday
       required:
         - schedule
+    skipped-window:
+      title: skipped-window
+      type: object
+      required:
+        - type
+        - count
+      properties:
+        type:
+          type: string
+          enum:
+            - first-days-of-month
+            - last-days-of-month
+          description: Skip the first or the last `count` days of every calendar month.
+        count:
+          type: integer
+          minimum: 1
+          maximum: 31
     pipeline-notification:
       title: ''
       type: object
