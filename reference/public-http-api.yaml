@@ -1047,52 +1047,48 @@ paths:
       responses:
         '202':
           description: Accepted - there are in-band datasets and a load has been scheduled to start
+          content:
+            application/json:
+              schema:
+                type: string
+                description: The id of the requested pipeline load.
         '204':
           description: No Content - there are no in-band datasets
         '400':
           description: Bad Request - there are no datasets in pipeline
+          content:
+            text/plain:
+              schema:
+                type: string
         '401':
           description: Unauthorized
         '402':
-          description: Payment Required - trial period has expired and there is no active subscription
+          description: |-
+            Payment Required - the tenant has no entitlement to the Precog platform.
+            Note the doubly nested `error` object.
           content:
             application/json:
               schema:
                 type: object
                 properties:
                   error:
-                    type: object
-                    required:
-                      - type
-                      - details
-                    properties:
-                      type:
-                        type: string
-                        minLength: 1
-                      details:
-                        type: string
-                  url:
-                    type: string
+                    $ref: '#/components/schemas/error-message'
                 required:
                   - error
+              example:
+                error:
+                  error:
+                    type: Tenant access rejected
+                    details: You currently don't have an entitlement to the Precog platform, contact support@precog.com.
         '404':
           description: Pipeline not found.
-        '502':
-          description: Problematic Request to External Server
           content:
-            application/json:
+            text/plain:
               schema:
-                $ref: '#/components/schemas/error-message'
-      description: Start a load for this pipeline.
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                returnUrl:
-                  type: string
-        description: ''
+                type: string
+        '500':
+          description: The load could not be requested.
+      description: Start a load for this pipeline. The request has no body.
   '/pipelines/{pipeline-id}/rename':
     parameters:
       - schema:
