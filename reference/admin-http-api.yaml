@@ -36,6 +36,10 @@ paths:
                 description: The newly created JobOverridesId.
         '401':
           description: Unauthorized
+        '403':
+          description: Forbidden (read-only token).
+        '422':
+          $ref: '#/components/responses/invalid-overrides'
 
   /admin/overrides/{id}:
     parameters:
@@ -77,8 +81,12 @@ paths:
           description: Override replaced successfully.
         '401':
           description: Unauthorized
+        '403':
+          description: Forbidden (read-only token).
         '404':
           description: No override entry with the given id exists.
+        '422':
+          $ref: '#/components/responses/invalid-overrides'
     delete:
       summary: Delete a job override.
       description: Delete the override entry identified by id.
@@ -88,6 +96,8 @@ paths:
           description: Override deleted successfully.
         '401':
           description: Unauthorized
+        '403':
+          description: Forbidden (read-only token).
         '404':
           description: No override entry with the given id exists.
 
@@ -121,23 +131,15 @@ paths:
           description: AppliesTo appended successfully.
         '401':
           description: Unauthorized
+        '403':
+          description: Forbidden (read-only token).
         '404':
           description: No override entry with the given id exists.
 
   /admin/overrides/domain/{domain}:
     parameters:
       - schema:
-          type: string
-          enum:
-            - reader
-            - schema
-            - transactor
-            - discovery
-            - writer
-            - statistic
-            - statistic-verifier
-            - theta-sketch-compute
-            - snowflake-semantic-model-publisher
+          $ref: '#/components/schemas/job-domain'
         name: domain
         in: path
         required: true
@@ -158,8 +160,115 @@ paths:
         '401':
           description: Unauthorized
 
+  /admin/tenants/{tenant-id}/pipelines/{pipeline-id}/schedule/max-run-time:
+    parameters:
+      - schema:
+          type: string
+        name: tenant-id
+        in: path
+        required: true
+        description: The tenant that owns the pipeline.
+      - schema:
+          type: string
+          format: uuid
+        name: pipeline-id
+        in: path
+        required: true
+        description: The PipelineId.
+    get:
+      summary: Get a pipeline schedule's max run time.
+      description: |-
+        Get the support-only max run time of a pipeline's schedule. `maxRunTime` is
+        `null` when it is not set; the freshness deadline then follows the schedule
+        interval.
+      operationId: get-schedule-max-run-time
+      responses:
+        '200':
+          description: The pipeline schedule's max run time.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/schedule-max-run-time'
+        '401':
+          description: Unauthorized
+        '404':
+          description: The pipeline has no schedule.
+    put:
+      summary: Set a pipeline schedule's max run time.
+      description: |-
+        Set the support-only max run time of a pipeline's schedule. While it is set,
+        a scheduled load is fresh if it completes within `maxRunTime` of its
+        scheduled time, regardless of the schedule interval.
+
+        The setting is not part of the pipeline's public schedule: setting or
+        replacing the schedule through the public API keeps it unchanged.
+      operationId: set-schedule-max-run-time
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/set-schedule-max-run-time-request'
+      responses:
+        '204':
+          description: The max run time was set.
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden (read-only token).
+        '404':
+          description: The pipeline has no schedule.
+        '422':
+          description: '`maxRunTime` is not a positive duration.'
+    delete:
+      summary: Clear a pipeline schedule's max run time.
+      description: |-
+        Clear the max run time of a pipeline's schedule, so the freshness deadline
+        follows the schedule interval again.
+      operationId: clear-schedule-max-run-time
+      responses:
+        '204':
+          description: The max run time was cleared.
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden (read-only token).
+        '404':
+          description: The pipeline has no schedule.
+
 components:
+  responses:
+    invalid-overrides:
+      description: |-
+        The override is invalid: a label key or value is not a valid Kubernetes
+        label, or `podSpecFields.priorityClassName` names a PriorityClass that does
+        not exist.
+      content:
+        text/plain:
+          schema:
+            type: string
   schemas:
+    max-run-time:
+      type: string
+      description: |-
+        A positive duration such as `48 hours`, `2 days` or `90 minutes`.
+      example: 48 hours
+    schedule-max-run-time:
+      type: object
+      required:
+        - maxRunTime
+      properties:
+        maxRunTime:
+          oneOf:
+            - $ref: '#/components/schemas/max-run-time'
+            - type: 'null'
+    set-schedule-max-run-time-request:
+      type: object
+      required:
+        - maxRunTime
+      properties:
+        maxRunTime:
+          $ref: '#/components/schemas/max-run-time'
     job-domain:
       type: string
       enum:
@@ -171,7 +280,8 @@ components:
         - statistic
         - statistic-verifier
         - theta-sketch-compute
-        - snowflake-semantic-model-publisher
+        - vectorizer
+        - connectivity-test
       description: |-
         The domain a job override applies to.
 
@@ -182,7 +292,7 @@ components:
         Matches when any populated field matches.
         Fields are checked in priority order: datasetIds (highest), pipelineIds,
         sourceIds, destinationIds, datasetPaths, sourceKindNames,
-        destinationKindNames, and tenantIds (lowest).
+        destinationKindNames, tenantIds, and tags (lowest).
       properties:
         datasetIds:
           type: array
@@ -216,6 +326,11 @@ components:
           type: array
           items:
             type: string
+        tags:
+          type: array
+          description: Job tags to match, such as `duration:short` or `memory:m`.
+          items:
+            type: string
 
     job-args-to-override:
       type: object
@@ -242,7 +357,29 @@ components:
             type: string
         podSpecFields:
           type: object
-          description: Simple PodSpec string fields (currently only priorityClassName is supported).
+          description: |-
+            Simple PodSpec string fields. Currently `priorityClassName` and
+            `activeDeadlineSeconds` are supported. `priorityClassName` must name an
+            existing PriorityClass. `activeDeadlineSeconds` is a whole number of seconds
+            given as a string, e.g. `"600"`; a value that is not a number is ignored.
+          properties:
+            priorityClassName:
+              type: string
+            activeDeadlineSeconds:
+              type: string
+              example: '600'
+          additionalProperties:
+            type: string
+        labels:
+          type: object
+          description: |-
+            Pod labels to add. Keys and values must be valid Kubernetes label keys and
+            values.
+          additionalProperties:
+            type: string
+        annotations:
+          type: object
+          description: Pod annotations to add.
           additionalProperties:
             type: string
 

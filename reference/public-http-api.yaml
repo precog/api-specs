@@ -30,6 +30,9 @@ paths:
                     - id: '1'
                       kindId: '12'
                       name: 'Shop name: MyShop'
+                      status:
+                        type: ready
+                        at: 1742922912239
         '401':
           description: Unauthorized
       operationId: get-sources
@@ -51,31 +54,41 @@ paths:
               schema:
                 $ref: '#/components/schemas/connector-listing'
         '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
+          $ref: '#/components/responses/connector-bad-request'
         '401':
           description: Unauthorized
+        '404':
+          description: The source kind, or the source validation, was not found.
+          content:
+            text/plain:
+              schema:
+                type: string
         '422':
-          description: Source kind unsupported or other semantic error.
+          description: |-
+            The source kind is unavailable (no body), or the request body does not
+            match the schema.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
         '502':
-          description: Problematic Request to External Server
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
-      description: Configure a new source.
+          $ref: '#/components/responses/connector-bad-gateway'
+      description: |-
+        Configure a new source, either from a kind and config, or from a successful
+        source validation (see `POST /kinds/source/validations`).
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/connector'
+              oneOf:
+                - $ref: '#/components/schemas/connector'
+                - type: object
+                  required:
+                    - sourceValidationId
+                  properties:
+                    sourceValidationId:
+                      type: string
+                      description: The id returned by a successful source validation.
   '/sources/{source-id}/refresh':
     parameters:
       - schema:
@@ -106,18 +119,20 @@ paths:
       summary: Authenticate a source that needs authentication
       tags: []
       responses:
-        '202':
-          description: Accepted. Authentication attempt has been made. The source status will reflect the outcome of this operation.
+        '200':
+          description: OK. Authentication attempt has been made. The source status will reflect the outcome of this operation.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/connector'
+                $ref: '#/components/schemas/connector-listing'
         '400':
           description: The authentication values you provided are incompatible with the authentication strategy of the source's kind
         '401':
           description: Unauthorized
         '404':
           description: Source not found.
+        '500':
+          description: The authentication failed with an unexpected error.
       operationId: auth-source-by-id
       description: Authenticate a source. If the source is already authenticated - the authentication details are overwritten.
       requestBody:
@@ -172,27 +187,25 @@ paths:
               schema:
                 $ref: '#/components/schemas/connector-listing'
         '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
+          $ref: '#/components/responses/connector-bad-request'
         '401':
           description: Unauthorized
         '404':
-          description: Source not found.
+          description: Source or source kind not found.
+          content:
+            text/plain:
+              schema:
+                type: string
         '422':
-          description: Source kind unsupported or other semantic error.
+          description: |-
+            The source kind is unavailable (no body), or the request body does not
+            match the schema.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
         '502':
-          description: Problematic Request to External Server
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
+          $ref: '#/components/responses/connector-bad-gateway'
       description: Redefine an existing source.
       requestBody:
         content:
@@ -318,8 +331,8 @@ paths:
       responses:
         '202':
           description: The request to abort the dataset has been accepted. Use pipeline and pipeline load dataset status to monitor the progress of this dataset in loads/pipelines which this dataset is a part of.
-        '404':
-          description: The provided dataset does not exist in the system
+        '401':
+          description: Unauthorized
       description: Abort the loading of the given dataset in all loads
       operationId: abort-loading-for-dataset
   /destinations:
@@ -368,19 +381,26 @@ paths:
                     kindId: '14'
                     name: 'Account: Precog, Database: Raw, Region: west-us-2.azure'
         '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
+          $ref: '#/components/responses/connector-bad-request'
         '401':
           description: Unauthorized
-        '422':
-          description: Destination kind unsupported or other semantic error.
+        '404':
+          description: The destination kind was not found.
           content:
+            text/plain:
+              schema:
+                type: string
+        '422':
+          description: The kind is unavailable, or the request body does not match the schema.
+          content:
+            text/plain:
+              schema:
+                type: string
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
+        '502':
+          $ref: '#/components/responses/connector-bad-gateway'
       description: Configure a new destination.
       requestBody:
         content:
@@ -432,27 +452,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/connector-listing'
         '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
+          $ref: '#/components/responses/connector-bad-request'
         '401':
           description: Unauthorized
         '404':
-          description: Destination not found.
-        '422':
-          description: Destination kind unsupported or other semantic error.
+          description: Destination or destination kind not found.
           content:
+            text/plain:
+              schema:
+                type: string
+        '422':
+          description: The kind is unavailable, or the request body does not match the schema.
+          content:
+            text/plain:
+              schema:
+                type: string
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
         '502':
-          description: Problematic Request to External Server
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
+          $ref: '#/components/responses/connector-bad-gateway'
       description: Redefine an existing destination.
       requestBody:
         content:
@@ -479,6 +498,9 @@ paths:
                 properties:
                   schema:
                     $ref: '#/components/schemas/kind-schema'
+                  instructions:
+                    type: string
+                    description: Instructions for configuring the kind. Omitted when the kind has none.
                   auth:
                     $ref: '#/components/schemas/auth-schema'
                 required:
@@ -488,7 +510,7 @@ paths:
         '404':
           description: Kind not found.
       operationId: get-kinds-kind-id
-      description: Get the configuration schema for a particular kind of source.
+      description: Get the configuration schema for a particular kind of source or destination.
   /kinds/source:
     get:
       summary: Get source kinds
@@ -507,31 +529,44 @@ paths:
                   value:
                     - id: '1'
                       name: Active Campaign
+                      deprecated: false
                       image: 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPCEtLSBHZW5lcmF0b3I6IEFkb2JlIElsbHVzdHJhdG9yIDI0LjAuMywgU1ZHIEV4cG9ydCBQbHVnLUluIC4gU1ZHIFZlcnNpb246IDYuMDAgQnVpbGQgMCkgIC0tPgo8c3ZnIHZlcnNpb249IjEuMSIgaWQ9IkxheWVyXzEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjBweCIgeT0iMHB4IgoJIHZpZXdCb3g9IjAgMCA0NjggMjIyLjUiIHN0eWxlPSJlbmFibGUtYmFja2dyb3VuZDpuZXcgMCAwIDQ2OCAyMjIuNTsiIHhtbDpzcGFjZT0icHJlc2VydmUiPgo8c3R5bGUgdHlwZT0idGV4dC9jc3MiPgoJLnN0MHtmaWxsLXJ1bGU6ZXZlbm9kZDtjbGlwLXJ1bGU6ZXZlbm9kZDtmaWxsOiM2MzVCRkY7fQo8L3N0eWxlPgo8Zz4KCTxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik00MTQsMTEzLjRjMC0yNS42LTEyLjQtNDUuOC0zNi4xLTQ1LjhjLTIzLjgsMC0zOC4yLDIwLjItMzguMiw0NS42YzAsMzAuMSwxNyw0NS4zLDQxLjQsNDUuMwoJCWMxMS45LDAsMjAuOS0yLjcsMjcuNy02LjV2LTIwYy02LjgsMy40LTE0LjYsNS41LTI0LjUsNS41Yy05LjcsMC0xOC4zLTMuNC0xOS40LTE1LjJoNDguOUM0MTMuOCwxMjEsNDE0LDExNS44LDQxNCwxMTMuNHoKCQkgTTM2NC42LDEwMy45YzAtMTEuMyw2LjktMTYsMTMuMi0xNmM2LjEsMCwxMi42LDQuNywxMi42LDE2SDM2NC42eiIvPgoJPHBhdGggY2xhc3M9InN0MCIgZD0iTTMwMS4xLDY3LjZjLTkuOCwwLTE2LjEsNC42LTE5LjYsNy44bC0xLjMtNi4yaC0yMnYxMTYuNmwyNS01LjNsMC4xLTI4LjNjMy42LDIuNiw4LjksNi4zLDE3LjcsNi4zCgkJYzE3LjksMCwzNC4yLTE0LjQsMzQuMi00Ni4xQzMzNS4xLDgzLjQsMzE4LjYsNjcuNiwzMDEuMSw2Ny42eiBNMjk1LjEsMTM2LjVjLTUuOSwwLTkuNC0yLjEtMTEuOC00LjdsLTAuMS0zNy4xCgkJYzIuNi0yLjksNi4yLTQuOSwxMS45LTQuOWM5LjEsMCwxNS40LDEwLjIsMTUuNCwyMy4zQzMxMC41LDEyNi41LDMwNC4zLDEzNi41LDI5NS4xLDEzNi41eiIvPgoJPHBvbHlnb24gY2xhc3M9InN0MCIgcG9pbnRzPSIyMjMuOCw2MS43IDI0OC45LDU2LjMgMjQ4LjksMzYgMjIzLjgsNDEuMyAJIi8+Cgk8cmVjdCB4PSIyMjMuOCIgeT0iNjkuMyIgY2xhc3M9InN0MCIgd2lkdGg9IjI1LjEiIGhlaWdodD0iODcuNSIvPgoJPHBhdGggY2xhc3M9InN0MCIgZD0iTTE5Ni45LDc2LjdsLTEuNi03LjRoLTIxLjZ2ODcuNWgyNVY5Ny41YzUuOS03LjcsMTUuOS02LjMsMTktNS4ydi0yM0MyMTQuNSw2OC4xLDIwMi44LDY1LjksMTk2LjksNzYuN3oiLz4KCTxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik0xNDYuOSw0Ny42bC0yNC40LDUuMmwtMC4xLDgwLjFjMCwxNC44LDExLjEsMjUuNywyNS45LDI1LjdjOC4yLDAsMTQuMi0xLjUsMTcuNS0zLjNWMTM1CgkJYy0zLjIsMS4zLTE5LDUuOS0xOS04LjlWOTAuNmgxOVY2OS4zaC0xOUwxNDYuOSw0Ny42eiIvPgoJPHBhdGggY2xhc3M9InN0MCIgZD0iTTc5LjMsOTQuN2MwLTMuOSwzLjItNS40LDguNS01LjRjNy42LDAsMTcuMiwyLjMsMjQuOCw2LjRWNzIuMmMtOC4zLTMuMy0xNi41LTQuNi0yNC44LTQuNgoJCUM2Ny41LDY3LjYsNTQsNzguMiw1NCw5NS45YzAsMjcuNiwzOCwyMy4yLDM4LDM1LjFjMCw0LjYtNCw2LjEtOS42LDYuMWMtOC4zLDAtMTguOS0zLjQtMjcuMy04djIzLjhjOS4zLDQsMTguNyw1LjcsMjcuMyw1LjcKCQljMjAuOCwwLDM1LjEtMTAuMywzNS4xLTI4LjJDMTE3LjQsMTAwLjYsNzkuMywxMDUuOSw3OS4zLDk0Ljd6Ii8+CjwvZz4KPC9zdmc+Cg'
                     - id: '2'
                       name: Ariba Analytics
+                      deprecated: false
                     - id: '3'
                       name: Bing Ads
+                      deprecated: false
                     - id: '4'
                       name: Chargeback
+                      deprecated: false
                     - id: '5'
                       name: Clockify
+                      deprecated: false
                     - id: '6'
                       name: Everflow
+                      deprecated: false
                     - id: '7'
                       name: Facebook Ads
+                      deprecated: false
                     - id: '8'
                       name: Google Ads
+                      deprecated: false
                     - id: '9'
                       name: Gravity Forms
+                      deprecated: false
                     - id: '10'
                       name: Hubspot
+                      deprecated: false
                     - id: '11'
                       name: Salesforce
+                      deprecated: false
                     - id: '12'
                       name: Shopify
+                      deprecated: false
                     - id: '13'
                       name: WooCommerce
+                      deprecated: false
         '401':
           description: Unauthorized
       operationId: get-kinds-source
@@ -558,19 +593,28 @@ paths:
                   - $ref: '#/components/schemas/connectivity-result-failed'
                   - $ref: '#/components/schemas/connectivity-result-errored'
         '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
+          $ref: '#/components/responses/connector-bad-request'
         '401':
           description: Unauthorized
-        '502':
-          description: Problematic Request to External Server
+        '404':
+          description: The source kind was not found.
           content:
+            text/plain:
+              schema:
+                type: string
+        '422':
+          description: The kind is unavailable, or the request body does not match the schema.
+          content:
+            text/plain:
+              schema:
+                type: string
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
+        '501':
+          description: Source connectivity testing is not available on this deployment.
+        '502':
+          $ref: '#/components/responses/connector-bad-gateway'
   /kinds/destination:
     get:
       summary: Get destination kinds
@@ -589,15 +633,20 @@ paths:
                   value:
                     - id: '14'
                       name: Snowflake
+                      deprecated: false
                       image: 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPCEtLSBHZW5lcmF0b3I6IEFkb2JlIElsbHVzdHJhdG9yIDI0LjAuMywgU1ZHIEV4cG9ydCBQbHVnLUluIC4gU1ZHIFZlcnNpb246IDYuMDAgQnVpbGQgMCkgIC0tPgo8c3ZnIHZlcnNpb249IjEuMSIgaWQ9IkxheWVyXzEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjBweCIgeT0iMHB4IgoJIHZpZXdCb3g9IjAgMCA0NjggMjIyLjUiIHN0eWxlPSJlbmFibGUtYmFja2dyb3VuZDpuZXcgMCAwIDQ2OCAyMjIuNTsiIHhtbDpzcGFjZT0icHJlc2VydmUiPgo8c3R5bGUgdHlwZT0idGV4dC9jc3MiPgoJLnN0MHtmaWxsLXJ1bGU6ZXZlbm9kZDtjbGlwLXJ1bGU6ZXZlbm9kZDtmaWxsOiM2MzVCRkY7fQo8L3N0eWxlPgo8Zz4KCTxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik00MTQsMTEzLjRjMC0yNS42LTEyLjQtNDUuOC0zNi4xLTQ1LjhjLTIzLjgsMC0zOC4yLDIwLjItMzguMiw0NS42YzAsMzAuMSwxNyw0NS4zLDQxLjQsNDUuMwoJCWMxMS45LDAsMjAuOS0yLjcsMjcuNy02LjV2LTIwYy02LjgsMy40LTE0LjYsNS41LTI0LjUsNS41Yy05LjcsMC0xOC4zLTMuNC0xOS40LTE1LjJoNDguOUM0MTMuOCwxMjEsNDE0LDExNS44LDQxNCwxMTMuNHoKCQkgTTM2NC42LDEwMy45YzAtMTEuMyw2LjktMTYsMTMuMi0xNmM2LjEsMCwxMi42LDQuNywxMi42LDE2SDM2NC42eiIvPgoJPHBhdGggY2xhc3M9InN0MCIgZD0iTTMwMS4xLDY3LjZjLTkuOCwwLTE2LjEsNC42LTE5LjYsNy44bC0xLjMtNi4yaC0yMnYxMTYuNmwyNS01LjNsMC4xLTI4LjNjMy42LDIuNiw4LjksNi4zLDE3LjcsNi4zCgkJYzE3LjksMCwzNC4yLTE0LjQsMzQuMi00Ni4xQzMzNS4xLDgzLjQsMzE4LjYsNjcuNiwzMDEuMSw2Ny42eiBNMjk1LjEsMTM2LjVjLTUuOSwwLTkuNC0yLjEtMTEuOC00LjdsLTAuMS0zNy4xCgkJYzIuNi0yLjksNi4yLTQuOSwxMS45LTQuOWM5LjEsMCwxNS40LDEwLjIsMTUuNCwyMy4zQzMxMC41LDEyNi41LDMwNC4zLDEzNi41LDI5NS4xLDEzNi41eiIvPgoJPHBvbHlnb24gY2xhc3M9InN0MCIgcG9pbnRzPSIyMjMuOCw2MS43IDI0OC45LDU2LjMgMjQ4LjksMzYgMjIzLjgsNDEuMyAJIi8+Cgk8cmVjdCB4PSIyMjMuOCIgeT0iNjkuMyIgY2xhc3M9InN0MCIgd2lkdGg9IjI1LjEiIGhlaWdodD0iODcuNSIvPgoJPHBhdGggY2xhc3M9InN0MCIgZD0iTTE5Ni45LDc2LjdsLTEuNi03LjRoLTIxLjZ2ODcuNWgyNVY5Ny41YzUuOS03LjcsMTUuOS02LjMsMTktNS4ydi0yM0MyMTQuNSw2OC4xLDIwMi44LDY1LjksMTk2LjksNzYuN3oiLz4KCTxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik0xNDYuOSw0Ny42bC0yNC40LDUuMmwtMC4xLDgwLjFjMCwxNC44LDExLjEsMjUuNywyNS45LDI1LjdjOC4yLDAsMTQuMi0xLjUsMTcuNS0zLjNWMTM1CgkJYy0zLjIsMS4zLTE5LDUuOS0xOS04LjlWOTAuNmgxOVY2OS4zaC0xOUwxNDYuOSw0Ny42eiIvPgoJPHBhdGggY2xhc3M9InN0MCIgZD0iTTc5LjMsOTQuN2MwLTMuOSwzLjItNS40LDguNS01LjRjNy42LDAsMTcuMiwyLjMsMjQuOCw2LjRWNzIuMmMtOC4zLTMuMy0xNi41LTQuNi0yNC44LTQuNgoJCUM2Ny41LDY3LjYsNTQsNzguMiw1NCw5NS45YzAsMjcuNiwzOCwyMy4yLDM4LDM1LjFjMCw0LjYtNCw2LjEtOS42LDYuMWMtOC4zLDAtMTguOS0zLjQtMjcuMy04djIzLjhjOS4zLDQsMTguNyw1LjcsMjcuMyw1LjcKCQljMjAuOCwwLDM1LjEtMTAuMywzNS4xLTI4LjJDMTE3LjQsMTAwLjYsNzkuMywxMDUuOSw3OS4zLDk0Ljd6Ii8+CjwvZz4KPC9zdmc+Cg'
                     - id: '15'
                       name: Panoply
+                      deprecated: false
                     - id: '16'
                       name: Redshift
+                      deprecated: false
                     - id: '17'
                       name: Google BigQuery
+                      deprecated: false
                     - id: '18'
                       name: Firebolt
+                      deprecated: false
         '401':
           description: Unauthorized
       operationId: get-kinds-destination
@@ -620,12 +669,16 @@ paths:
                   value:
                     - id: '1'
                       name: Ecommerce
+                      destinationId: '14'
                     - id: '2'
                       name: Internal
+                      destinationId: '14'
                     - id: '3'
                       name: Staging environment
+                      destinationId: '14'
                     - id: '4'
                       name: Test environment
+                      destinationId: '14'
         '401':
           description: Unauthorized
       operationId: get-pipelines
@@ -648,11 +701,20 @@ paths:
             VECTOR column type (LD15) — only Snowflake-family destinations
             are vector-capable.
           content:
+            text/plain:
+              schema:
+                type: string
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
         '401':
           description: Unauthorized
+        '404':
+          description: The destination was not found.
+          content:
+            text/plain:
+              schema:
+                type: string
         '422':
           description: Semantic error.
           content:
@@ -798,8 +860,13 @@ paths:
         '204':
           description: No Content
         '400':
-          description: Bad Request
+          description: |-
+            No datasets were given (plain-text message), or the request body is not
+            valid JSON (`error-message`).
           content:
+            text/plain:
+              schema:
+                type: string
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
@@ -807,9 +874,18 @@ paths:
           description: Unauthorized
         '404':
           description: Pipeline not found. <or> Datasets not found.
-        '422':
-          description: Semantic error.
           content:
+            text/plain:
+              schema:
+                type: string
+        '422':
+          description: |-
+            The change cannot be applied to the pipeline (plain-text message), or the
+            request body does not match the schema (`error-message`).
+          content:
+            text/plain:
+              schema:
+                type: string
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
@@ -824,6 +900,53 @@ paths:
                   action: add
                   datasetIds:
                     - string
+  '/pipelines/{pipeline-id}/datasets/{dataset-id}':
+    parameters:
+      - schema:
+          type: string
+        name: pipeline-id
+        in: path
+        required: true
+      - schema:
+          type: string
+        name: dataset-id
+        in: path
+        required: true
+    post:
+      summary: Add a dataset to a pipeline
+      tags: []
+      operationId: post-pipelines-pipeline-id-datasets-dataset-id
+      description: |-
+        Add one dataset to the pipeline, with an initial write. Use
+        `PATCH /pipelines/{pipeline-id}/datasets` to add several datasets or to
+        choose the load parameters.
+      responses:
+        '200':
+          description: The dataset was added. No body.
+        '401':
+          description: Unauthorized
+        '404':
+          description: The pipeline or dataset was not found, or the dataset could not be added.
+          content:
+            text/plain:
+              schema:
+                type: string
+    delete:
+      summary: Remove a dataset from a pipeline
+      tags: []
+      operationId: delete-pipelines-pipeline-id-datasets-dataset-id
+      description: Remove one dataset from the pipeline.
+      responses:
+        '200':
+          description: The dataset was removed. No body.
+        '401':
+          description: Unauthorized
+        '404':
+          description: The pipeline or dataset was not found, or the dataset could not be removed.
+          content:
+            text/plain:
+              schema:
+                type: string
   '/pipelines/{pipeline-id}/details':
     parameters:
       - schema:
@@ -985,52 +1108,48 @@ paths:
       responses:
         '202':
           description: Accepted - there are in-band datasets and a load has been scheduled to start
+          content:
+            application/json:
+              schema:
+                type: string
+                description: The id of the requested pipeline load.
         '204':
           description: No Content - there are no in-band datasets
         '400':
           description: Bad Request - there are no datasets in pipeline
+          content:
+            text/plain:
+              schema:
+                type: string
         '401':
           description: Unauthorized
         '402':
-          description: Payment Required - trial period has expired and there is no active subscription
+          description: |-
+            Payment Required - the tenant has no entitlement to the Precog platform.
+            Note the doubly nested `error` object.
           content:
             application/json:
               schema:
                 type: object
                 properties:
                   error:
-                    type: object
-                    required:
-                      - type
-                      - details
-                    properties:
-                      type:
-                        type: string
-                        minLength: 1
-                      details:
-                        type: string
-                  url:
-                    type: string
+                    $ref: '#/components/schemas/error-message'
                 required:
                   - error
+              example:
+                error:
+                  error:
+                    type: Tenant access rejected
+                    details: You currently don't have an entitlement to the Precog platform, contact support@precog.com.
         '404':
           description: Pipeline not found.
-        '502':
-          description: Problematic Request to External Server
           content:
-            application/json:
+            text/plain:
               schema:
-                $ref: '#/components/schemas/error-message'
-      description: Start a load for this pipeline.
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                returnUrl:
-                  type: string
-        description: ''
+                type: string
+        '500':
+          description: The load could not be requested.
+      description: Start a load for this pipeline. The request has no body.
   '/pipelines/{pipeline-id}/rename':
     parameters:
       - schema:
@@ -1167,6 +1286,121 @@ paths:
                     to also be on, otherwise a 400 will be returned.
               required:
                 - vectorize
+  '/pipelines/{pipeline-id}/advanced-options':
+    parameters:
+      - schema:
+          type: string
+        name: pipeline-id
+        in: path
+        required: true
+    put:
+      summary: Set a pipeline's advanced options
+      tags: []
+      operationId: put-pipelines-pipeline-id-advanced-options
+      description: Set the given advanced options; options left out are unchanged.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                columnNameStrategy:
+                  type: object
+                  required:
+                    - tableNamePostfix
+                  properties:
+                    tableNamePostfix:
+                      type: boolean
+                globalAbbreviationsEnabled:
+                  type: boolean
+      responses:
+        '204':
+          description: No Content
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
+        '401':
+          description: Unauthorized
+        '404':
+          description: Pipeline not found.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '422':
+          description: Semantic error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
+  '/pipelines/{pipeline-id}/webhook':
+    parameters:
+      - schema:
+          type: string
+        name: pipeline-id
+        in: path
+        required: true
+    put:
+      summary: Register a pipeline webhook
+      tags: []
+      operationId: put-pipelines-pipeline-id-webhook
+      description: |-
+        Register the HTTP POST request to send each time a standard load of the
+        pipeline succeeds, replacing any request registered before. The request
+        body is limited to 16 KiB. The pipeline is not checked: an unknown
+        pipeline id still gets 204.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/webhook-request'
+      responses:
+        '204':
+          description: No Content
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
+        '401':
+          description: Unauthorized
+        '422':
+          description: Semantic error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
+    get:
+      summary: Get a pipeline webhook
+      tags: []
+      operationId: get-pipelines-pipeline-id-webhook
+      description: Get the request sent each time a standard load of the pipeline succeeds.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/webhook-request'
+        '401':
+          description: Unauthorized
+        '404':
+          description: No webhook is registered for the pipeline. No body.
+    delete:
+      summary: Unregister a pipeline webhook
+      tags: []
+      operationId: delete-pipelines-pipeline-id-webhook
+      description: Stop sending a request when a standard load of the pipeline succeeds.
+      responses:
+        '204':
+          description: No Content, also when no webhook was registered.
+        '401':
+          description: Unauthorized
   '/pipelines/{pipeline-id}/encode':
     parameters:
       - schema:
@@ -1267,6 +1501,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
+        '500':
+          description: The job was started but could not be read back.
     get:
       operationId: get-semantic-model-generation-jobs
       summary: List semantic-model generation jobs
@@ -1330,9 +1566,9 @@ paths:
         '404':
           description: No semantic-model generation job exists with the given ID.
           content:
-            application/json:
+            text/plain:
               schema:
-                $ref: '#/components/schemas/error-message'
+                type: string
 
   /data-model/relationship-candidates:
     get:
@@ -1369,6 +1605,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/relationship-candidate-list'
+        '400':
+          description: |-
+            A query parameter is missing (`error-message`) or invalid (plain-text
+            message).
+          content:
+            text/plain:
+              schema:
+                type: string
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
         '401':
           description: Unauthorized
         '404':
@@ -1454,8 +1701,13 @@ paths:
         '204':
           description: No Content
         '400':
-          description: Bad Request
+          description: |-
+            An email address is invalid (plain-text message), or the request body is
+            not valid JSON (`error-message`).
           content:
+            text/plain:
+              schema:
+                type: string
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
@@ -1492,6 +1744,69 @@ paths:
         '404':
           description: Pipeline not found
       description: Get email addresses associated with the pipeline.
+  /loads/history:
+    get:
+      summary: Download pipeline load history
+      tags: []
+      operationId: get-loads-history
+      description: |-
+        Download the tenant's pipeline loads as a CSV attachment named
+        `precog-pipeline-load-history.csv`, optionally limited to loads in a time
+        range. At most 10000 loads are returned.
+      parameters:
+        - schema:
+            type: integer
+            format: int64
+          in: query
+          name: since
+          description: Lower bound, in epoch milliseconds. Cannot be combined with `from`.
+        - schema:
+            type: integer
+            format: int64
+          in: query
+          name: from
+          description: Lower bound, in epoch milliseconds. Cannot be combined with `since`.
+        - schema:
+            type: integer
+            format: int64
+          in: query
+          name: to
+          description: Upper bound, in epoch milliseconds.
+        - schema:
+            type: integer
+            format: int64
+            maximum: 10000
+            default: 10000
+          in: query
+          name: limit
+          description: The maximum number of loads to return; values above 10000 are capped.
+      responses:
+        '200':
+          description: |-
+            One row per load, with the header row
+            `id,type,pipelineId,state,requestedAt,terminatedAt`. `state` is one of
+            `accepted`, `errored`, `failed`, `loading` or `succeeded`; times are
+            ISO-8601 instants, and `terminatedAt` is empty while the load runs.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+              example: attachment; filename="precog-pipeline-load-history.csv"
+          content:
+            text/csv:
+              schema:
+                type: string
+              example: |
+                id,type,pipelineId,state,requestedAt,terminatedAt
+                0f9c1e2a-6b1d-4f6e-9a55-1f2d3c4b5a69,standard,a864cb9a-7be2-11f0-aa5e-2a65c4d820c0,succeeded,2026-12-01T09:00:00Z,2026-12-01T09:04:12Z
+        '400':
+          description: Both `since` and `from` were given.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          description: Unauthorized
   '/loads/{load-id}/metrics':
     parameters:
       - schema:
@@ -1537,314 +1852,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/log-message'
-  /stripe/check:
-    post:
-      summary: Check Stripe subscription status
-      tags: []
-      operationId: post-stripe-check
-      responses:
-        '200':
-          description: ''
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  trialEndsAt:
-                    type: number
-                  url:
-                    type: string
-                required:
-                  - trialEndsAt
-                  - url
-        '204':
-          description: Valid Subscription
-        '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
-        '401':
-          description: Unauthorized
-        '422':
-          description: Semantic error.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
-        '502':
-          description: Problematic Request to External Server
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
-      description: Check the Stripe subscription status
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                returnUrl:
-                  type: string
-              required:
-                - returnUrl
-  /stripe/session:
-    post:
-      summary: Create Stripe session
-      tags: []
-      operationId: post-stripe-session
-      responses:
-        '200':
-          description: ''
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/url'
-        '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
-        '401':
-          description: Unauthorized
-        '404':
-          description: Stripe customer not found
-        '422':
-          description: Semantic error.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
-        '502':
-          description: Problematic Request to External Server
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                returnUrl:
-                  type: string
-                  minLength: 1
-              required:
-                - returnUrl
-      description: Create a Stripe customer portal session
-    parameters: []
-  /issues:
-    post:
-      summary: Create issue
-      operationId: post-issues
-      responses:
-        '201':
-          description: Created
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  id:
-                    type: string
-                required:
-                  - id
-        '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
-        '401':
-          description: Unauthorized
-      requestBody:
-        content:
-          application/json:
-            schema:
-              oneOf:
-                - properties:
-                    category:
-                      type: string
-                      enum:
-                        - data
-                    pipelineId:
-                      type: string
-                    datasetId:
-                      type: string
-                    description:
-                      oneOf:
-                        - properties:
-                            type:
-                              type: string
-                              enum:
-                                - missingRows
-                                - duplicateRows
-                          required:
-                            - type
-                        - properties:
-                            type:
-                              type: string
-                              enum:
-                                - missingColumns
-                            names:
-                              type: array
-                              minItems: 1
-                              uniqueItems: true
-                              items:
-                                type: string
-                          required:
-                            - type
-                            - names
-                      type: object
-                  required:
-                    - category
-                    - pipelineId
-                    - datasetId
-                    - description
-                - properties:
-                    category:
-                      type: string
-                      enum:
-                        - dataset-request
-                    kindId:
-                      type: string
-                      minLength: 1
-                    docsURL:
-                      type: string
-                    usecase:
-                      type: string
-                    datasets:
-                      type: array
-                      uniqueItems: true
-                      items:
-                        type: string
-                  required:
-                    - category
-                    - kindId
-                    - usecase
-                    - datasets
-                - properties:
-                    category:
-                      type: string
-                      enum:
-                        - source-request
-                    productName:
-                      type: string
-                    productURL:
-                      type: string
-                    loginURL:
-                      type: string
-                    docsURL:
-                      type: string
-                    credentials:
-                      type: string
-                    usecase:
-                      type: string
-                    datasets:
-                      type: array
-                      uniqueItems: true
-                      items:
-                        type: string
-                  required:
-                    - category
-                    - productName
-                    - productURL
-                    - loginURL
-                    - credentials
-                    - usecase
-                    - datasets
-              type: object
-        description: ''
-      description: Creates a new issue for engineering to look into
-  '/issues/{issue-id}/assets':
-    parameters:
-      - schema:
-          type: string
-        name: issue-id
-        in: path
-        required: true
-    post:
-      summary: Attach asset to issue
-      operationId: post-issues-issue-id-assets
-      responses:
-        '201':
-          description: Created
-        '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
-        '401':
-          description: Unauthorized
-      description: 'Attaches an asset to an issue - data examples, screenshots, etc.'
-      requestBody:
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              properties: {}
-        description: Uploaded file data. Content-Type and Filename headers are required in the file data.
-  '/issues/{issue-id}/respond':
-    parameters:
-      - schema:
-          type: string
-        name: issue-id
-        in: path
-        required: true
-    put:
-      summary: Respond to issue
-      operationId: put-issues-issue-id-respond
-      responses:
-        '200':
-          description: OK
-        '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
-        '401':
-          description: Unauthorized
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                response:
-                  type: string
-              required:
-                - response
-        description: ''
-      description: Marks an issue as having been responded to by an engineer.
-  '/issues/{issue-id}/approve':
-    parameters:
-      - schema:
-          type: string
-        name: issue-id
-        in: path
-        required: true
-    put:
-      summary: Approve issue
-      operationId: put-issues-issue-id-approve
-      responses:
-        '200':
-          description: OK
-        '400':
-          description: Bad Request
-          headers: {}
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
-        '401':
-          description: Unauthorized
-      description: Marks an issue resolution as accepted by the customer.
   /files:
     post:
       summary: Upload File
@@ -2077,10 +2084,12 @@ paths:
       summary: Extract Document
       operationId: post-document-extractions
       description: >-
-        Synchronous single-document extraction: OCRs one PDF and answers the
-        requested fields, in the same request. The document goes in a form
-        part named `file` (its part `Content-Type` must be
-        `application/pdf`), accompanied by exactly one of two shapes: a
+        Synchronous document extraction: OCRs one PDF, or each PDF in a ZIP
+        archive, and answers the requested fields, in the same request. The
+        document goes in a form part named `file` (its part `Content-Type`
+        must be `application/pdf`, `application/zip` or
+        `application/x-zip-compressed`), accompanied by exactly one of two
+        shapes: a
         `prompts` part — a JSON object mapping each field to emit to the
         question answering it, with at least one field, answered as a JSON
         object holding exactly the prompted fields with `null` where the
@@ -2107,7 +2116,9 @@ paths:
                 file:
                   type: string
                   format: binary
-                  description: The PDF to extract from.
+                  description: >-
+                    The PDF to extract from, or a ZIP archive of PDFs to extract
+                    from one by one.
                 prompts:
                   type: string
                   description: >-
@@ -2132,8 +2143,11 @@ paths:
       responses:
         '200':
           description: >-
-            The extracted values, one per prompted field, `null` where the
-            document does not answer.
+            For a PDF, the extracted values, one per prompted field, `null`
+            where the document does not answer. For a ZIP archive, a stream of
+            newline-delimited JSON records, one per PDF as it completes; a
+            failure ends the stream with an error record after any earlier
+            results.
           content:
             application/json:
               schema:
@@ -2146,6 +2160,39 @@ paths:
                     vendor: Meridian Cooling Services Ltd
                     total_amount: USD 4,875.50
                     execution_date: null
+            application/x-ndjson:
+              schema:
+                description: >-
+                  One record per line. A result record has `response`; an error
+                  record has `error` and `status` instead.
+                type: object
+                properties:
+                  response:
+                    type: object
+                    additionalProperties: true
+                    description: The extracted values for one PDF.
+                  error:
+                    type: string
+                  status:
+                    type: integer
+                    description: The HTTP-like status of the failure, e.g. 500.
+                  file_path:
+                    type: ['string', 'null']
+                  uploaded:
+                    type: integer
+                    description: Passed through from the OCR service when it reports one.
+                  archive_entry:
+                    type: string
+                    description: The PDF's name within the archive.
+                  archive_entry_index:
+                    type: integer
+                    minimum: 0
+                    description: >-
+                      The PDF's zero-based position among the archive's
+                      non-directory entries; distinguishes entries with
+                      duplicate names.
+                required:
+                  - file_path
         '400':
           description: >-
             Bad Request — a form part is missing, both or neither of
@@ -2162,12 +2209,171 @@ paths:
         '415':
           description: >-
             Unsupported Media Type — the `file` part's `Content-Type` is not
-            `application/pdf`.
+            `application/pdf`, `application/zip` or
+            `application/x-zip-compressed`.
         '502':
           description: >-
             Bad Gateway — the OCR or extraction service failed, or a
             `schema` request reached a deployment with no structured-output
             provider configured; the body carries the reason.
+  /concept-models:
+    get:
+      summary: List concept models
+      tags: []
+      operationId: get-concept-models
+      description: |-
+        List the concept models: platform-level, per-application semantic assets
+        that semantic-model generation consumes. Optionally filter by application.
+      parameters:
+        - schema:
+            type: string
+          in: query
+          name: application
+          description: Only list models for this application name.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/concept-model'
+        '401':
+          description: Unauthorized
+    post:
+      summary: Create or replace a concept model
+      tags: []
+      operationId: post-concept-models
+      description: Store the given concept model, replacing any model with the same id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/concept-model'
+      responses:
+        '201':
+          description: The stored model.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/concept-model'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
+        '401':
+          description: Unauthorized
+        '422':
+          description: The body is not a concept model.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
+  '/concept-models/{concept-model-id}':
+    parameters:
+      - schema:
+          type: string
+          minLength: 1
+        name: concept-model-id
+        in: path
+        required: true
+    get:
+      summary: Get a concept model
+      tags: []
+      operationId: get-concept-models-concept-model-id
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/concept-model'
+        '401':
+          description: Unauthorized
+        '404':
+          description: No concept model has this id.
+          content:
+            text/plain:
+              schema:
+                type: string
+    put:
+      summary: Replace a concept model
+      tags: []
+      operationId: put-concept-models-concept-model-id
+      description: Replace the concept model with this id. The body's `id` must match the path.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/concept-model'
+      responses:
+        '200':
+          description: The stored model.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/concept-model'
+        '400':
+          description: |-
+            The body's `id` does not match the path (plain-text message), or the body
+            is not valid JSON (`error-message`).
+          content:
+            text/plain:
+              schema:
+                type: string
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
+        '401':
+          description: Unauthorized
+        '422':
+          description: The body is not a concept model.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
+    delete:
+      summary: Delete a concept model
+      tags: []
+      operationId: delete-concept-models-concept-model-id
+      description: Delete the concept model with this id. Deleting a missing model also succeeds.
+      responses:
+        '204':
+          description: No Content
+        '401':
+          description: Unauthorized
+  '/concept-models/by-app/{app-name}/latest':
+    parameters:
+      - schema:
+          type: string
+        name: app-name
+        in: path
+        required: true
+    get:
+      summary: Get the latest ready concept model of an application
+      tags: []
+      operationId: get-concept-models-by-app-app-name-latest
+      description: Get the latest concept model in state `ready` for the application.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/concept-model'
+        '401':
+          description: Unauthorized
+        '404':
+          description: The application has no ready concept model.
+          content:
+            text/plain:
+              schema:
+                type: string
 components:
   schemas:
     connector:
@@ -2192,34 +2398,35 @@ components:
           $ref: '#/components/schemas/auth'
           writeOnly: true
         status:
-          type: object
-          required:
-            - type
-            - at
-          properties:
-            type:
-              oneOf:
-                - enum:
-                    - ready
-                    - input-required
-                    - user-action
-                    - authentication-required
-                    - loading
-                    - processing
-              type: string
-            message:
-              type: string
-            action:
-              $ref: '#/components/schemas/action'
-            at:
-              $ref: '#/components/schemas/epoch-millis'
-          readOnly: true
+          $ref: '#/components/schemas/source-status'
       required:
         - id
         - kindId
         - config
         - name
-        - status
+    source-status:
+      description: The status of a source. Only sources have a status; destinations do not.
+      type: object
+      readOnly: true
+      required:
+        - type
+        - at
+      properties:
+        type:
+          type: string
+          enum:
+            - ready
+            - input-required
+            - user-action
+            - authentication-required
+            - loading
+            - processing
+        message:
+          type: string
+        action:
+          $ref: '#/components/schemas/action'
+        at:
+          $ref: '#/components/schemas/epoch-millis'
     connector-listing:
       description: ''
       type: object
@@ -2235,6 +2442,8 @@ components:
         name:
           type: string
           minLength: 1
+        status:
+          $ref: '#/components/schemas/source-status'
       required:
         - id
         - kindId
@@ -2267,9 +2476,15 @@ components:
           minLength: 1
         image:
           type: string
+        deprecated:
+          type: boolean
+          description: |-
+            Whether the kind is deprecated: it is marked as deprecated, or a newer
+            version of the same kind exists.
       required:
         - name
         - id
+        - deprecated
     kind-schema-input-field:
       description: ''
       type: object
@@ -2298,9 +2513,15 @@ components:
           minLength: 1
         description:
           type: string
+        sensitive:
+          type: boolean
+          description: |-
+            Whether the uploaded file holds sensitive data. A sensitive upload is
+            stored encrypted and is redacted when the connector config is returned.
       required:
         - description
         - name
+        - sensitive
     kind-schema-dropdown-field:
       description: ''
       type: object
@@ -2341,10 +2562,10 @@ components:
       title: ''
       type: object
       properties:
-        input:
+        dropdown:
           $ref: '#/components/schemas/kind-schema-dropdown-field'
       required:
-        - input
+        - dropdown
     connector-config-entry:
       description: ''
       type: object
@@ -2368,9 +2589,13 @@ components:
         name:
           type: string
           minLength: 1
+        destinationId:
+          type: string
+          minLength: 1
       required:
         - id
         - name
+        - destinationId
     pii-config:
       type: object
       properties:
@@ -2404,6 +2629,12 @@ components:
           properties:
             tableNamePostfix:
               type: boolean
+        globalAbbreviationsEnabled:
+          type: boolean
+          readOnly: true
+          description: |-
+            Whether global abbreviations are applied to table and column names. Set
+            with `PUT /pipelines/{pipeline-id}/advanced-options`.
       required:
         - id
         - name
@@ -2568,20 +2799,61 @@ components:
       properties:
         schedule:
           type: array
+          description: |-
+            Cron expressions. An empty list clears the schedule: the pipeline is not
+            loaded on a schedule.
           items:
             type: string
+        skippedWindows:
+          type: array
+          description: |-
+            Time windows, in UTC, during which the schedule does not fire even when a
+            cron expression would. Optional in requests (default empty); always
+            present in responses.
+          items:
+            $ref: '#/components/schemas/skipped-window'
+        ignoreOffsetOn:
+          type: string
+          description: |-
+            The day of the week, in UTC, on which the first scheduled load of the day
+            ignores the stored offset and performs a full load. Decoded
+            case-insensitively; omitted from responses when not set.
+          enum:
+            - monday
+            - tuesday
+            - wednesday
+            - thursday
+            - friday
+            - saturday
+            - sunday
       required:
         - schedule
+    skipped-window:
+      title: skipped-window
+      type: object
+      required:
+        - type
+        - count
+      properties:
+        type:
+          type: string
+          enum:
+            - first-days-of-month
+            - last-days-of-month
+          description: Skip the first or the last `count` days of every calendar month.
+        count:
+          type: integer
+          minimum: 1
+          maximum: 31
     pipeline-notification:
       title: ''
-      type: object
-      properties:
-        emails:
-          type: array
-          items:
-            type: string
-      required:
-        - emails
+      description: The email addresses to notify, as a bare JSON array.
+      type: array
+      items:
+        type: string
+        format: email
+      example:
+        - ops@example.com
     pipeline-status:
       title: ''
       type: object
@@ -2827,9 +3099,18 @@ components:
         components:
           type: array
           title: Primary key components
+          description: |-
+            The locations of the key's components in a record, each a list of path
+            fragments: `.name` (object field), `[n]` (array index), `[:_]` (array
+            elements), `[_:]` (array indices), `{:_}` (object values) or `{_:}`
+            (object keys).
+          minItems: 1
           items:
-            type: string
-            minLength: 1
+            type: array
+            items:
+              type: string
+              minLength: 1
+          example: [['.data', '.results', '[:_]', '.id']]
       required: [type, components]
     reuse-previous-primary-key:
       description: Legacy boolean or new strategy object.
@@ -2858,7 +3139,7 @@ components:
       examples:
         - { "type": "detect-anew" }
         - { "type": "reuse-previous" }
-        - { "type": "use-provided", "primaryKey": { "type": "strict", "components": ["$.path.to.id"] } }
+        - { "type": "use-provided", "primaryKey": { "type": "strict", "components": [[".path", ".to", ".id"]] } }
         - true
     pipeline-details:
       title: pipeline-details
@@ -2970,13 +3251,14 @@ components:
         - $ref: '#/components/schemas/dataset-update-legacy'
     dataset-update-new:
       type: object
-      required: [action, dataset]
+      required: [action, datasets]
       properties:
         action:
           type: string
           enum: [add, remove, renew, abort]
-        dataset:
+        datasets:
           type: object
+          description: Load parameters per dataset, keyed by dataset id.
           minProperties: 1
           additionalProperties:
             $ref: '#/components/schemas/initial-load-params'
@@ -2996,7 +3278,344 @@ components:
             type: string
             minLength: 1
         loadParameters:
-          $ref: '#/components/schemas/initial-load-params'
+          description: |-
+            Load parameters for all listed datasets, with optional per-dataset
+            overrides. When omitted, `{"initialWrite": true}` is used.
+          allOf:
+            - $ref: '#/components/schemas/initial-load-params'
+            - type: object
+              properties:
+                datasetOverrides:
+                  type: object
+                  description: |-
+                    Per-dataset overrides, keyed by dataset id. Fields left out fall back
+                    to the shared load parameters.
+                  additionalProperties:
+                    type: object
+                    properties:
+                      initialWrite:
+                        type: boolean
+                      readRequired:
+                        type: boolean
+                      reusePreviousSchema:
+                        type: boolean
+                      reusePreviousPrimaryKey:
+                        $ref: '#/components/schemas/reuse-previous-primary-key'
+                      sampleParameters:
+                        $ref: '#/components/schemas/initial-load-params-message-limit'
+    webhook-request:
+      title: webhook-request
+      description: An HTTP POST request to send when a pipeline event occurs.
+      type: object
+      required:
+        - url
+        - headers
+      properties:
+        url:
+          type: string
+          format: uri
+        headers:
+          type: array
+          items:
+            type: object
+            required:
+              - name
+              - value
+            properties:
+              name:
+                type: string
+              value:
+                type: string
+        body:
+          type: string
+          description: The request body. Omitted when the request has none.
+      example:
+        url: https://example.com/hooks/precog
+        headers:
+          - name: Authorization
+            value: Bearer abc123
+        body: '{"event":"load-succeeded"}'
+    concept-model:
+      title: concept-model
+      description: |-
+        A concept model for one application: its concepts, their fields, and the
+        relationships between them. Nullable fields may be left out of requests;
+        responses always include them, as `null` when unset.
+      type: object
+      required:
+        - id
+        - application
+        - generation
+        - previousGeneration
+        - state
+        - researchedAt
+        - concepts
+        - relationships
+      properties:
+        id:
+          type: string
+          minLength: 1
+        application:
+          type: object
+          required:
+            - name
+            - discoveredSources
+          properties:
+            name:
+              type: string
+              description: The application name, e.g. `github`.
+            discoveredSources:
+              type: array
+              minItems: 1
+              items:
+                $ref: '#/components/schemas/concept-research-source'
+        generation:
+          type: string
+          format: date-time
+          description: The model's version, as an instant.
+        previousGeneration:
+          type: ['string', 'null']
+          format: date-time
+          description: The generation this one was refined from.
+        state:
+          type: string
+          enum:
+            - pending_taxonomy
+            - ready
+          description: Only `ready` models are used downstream.
+        researchedAt:
+          type: ['string', 'null']
+          format: date-time
+        concepts:
+          type: array
+          items:
+            $ref: '#/components/schemas/concept'
+        relationships:
+          type: array
+          items:
+            $ref: '#/components/schemas/concept-relationship'
+    concept-research-source:
+      title: concept-research-source
+      description: A documentation source found while researching the application.
+      type: object
+      required:
+        - url
+        - sourceType
+        - docType
+        - qualityEstimate
+        - entitiesCovered
+        - description
+        - discoveredAt
+      properties:
+        url:
+          type: string
+        sourceType:
+          type: string
+          description: |-
+            One of `apiSpecification`, `apiDocumentation`, `productWebsite`, `guide`
+            or `supportArticle`; other values are kept as given.
+        docType:
+          type: string
+          description: |-
+            One of `openApiSpec`, `apiReference`, `guide`, `sdk` or `helpCenter`;
+            other values are kept as given.
+        qualityEstimate:
+          type: string
+          description: One of `high`, `medium` or `low`; other values are kept as given.
+        entitiesCovered:
+          type: array
+          items:
+            type: string
+        description:
+          type: ['string', 'null']
+        discoveredAt:
+          type: ['string', 'null']
+          format: date-time
+    concept:
+      title: concept
+      description: A domain entity of the application, e.g. Company, Contact or Ticket.
+      type: object
+      required:
+        - name
+        - description
+        - importance
+        - fields
+        - apiName
+        - categories
+        - confidence
+        - notes
+        - sourceRefs
+      properties:
+        name:
+          type: string
+        description:
+          type: ['string', 'null']
+        importance:
+          type: string
+          enum:
+            - primary
+            - secondary
+            - reference
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/concept-field'
+        apiName:
+          type: ['string', 'null']
+        categories:
+          type: array
+          items:
+            type: object
+            required:
+              - name
+              - affinity
+            properties:
+              name:
+                type: string
+              affinity:
+                type: number
+        confidence:
+          oneOf:
+            - $ref: '#/components/schemas/concept-confidence'
+            - type: 'null'
+        notes:
+          type: ['string', 'null']
+        sourceRefs:
+          type: array
+          items:
+            type: string
+    concept-field:
+      title: concept-field
+      description: An identifying or classifying attribute of a concept.
+      type: object
+      required:
+        - name
+        - description
+        - role
+        - dataType
+        - semanticCategory
+        - required
+        - nullable
+        - enumValues
+        - referenceTarget
+        - confidence
+        - evidence
+      properties:
+        name:
+          type: string
+        description:
+          type: ['string', 'null']
+        role:
+          type: string
+          enum:
+            - naturalIdentifier
+            - descriptiveIdentifier
+            - systemIdentifier
+            - classifying
+          description: |-
+            Requests may also use the legacy values `identifier`, `attribute`,
+            `measure`, `dimension` and `timestamp`.
+        dataType:
+          type: string
+          enum:
+            - string
+            - integer
+            - float
+            - boolean
+            - dateTime
+            - enum
+            - object
+            - array
+            - reference
+            - any
+        semanticCategory:
+          type: ['string', 'null']
+          enum:
+            - identifier
+            - name
+            - description
+            - status
+            - timestamp
+            - amount
+            - count
+            - url
+            - email
+            - phone
+            - address
+            - configuration
+            - metadata
+            - relationship
+            - content
+            - permission
+            - null
+        required:
+          type: ['boolean', 'null']
+        nullable:
+          type: ['boolean', 'null']
+        enumValues:
+          type: ['array', 'null']
+          items:
+            type: string
+        referenceTarget:
+          type: ['string', 'null']
+        confidence:
+          oneOf:
+            - $ref: '#/components/schemas/concept-confidence'
+            - type: 'null'
+        evidence:
+          type: ['array', 'null']
+          items:
+            type: string
+    concept-relationship:
+      title: concept-relationship
+      description: |-
+        A relationship between two concepts of the application. `sourceName` is the
+        parent (one side) and `targetName` the child (many side); `targetField` is the
+        child's foreign key to the parent's `sourceField`.
+      type: object
+      required:
+        - sourceName
+        - targetName
+        - description
+        - relationshipType
+        - sourceField
+        - targetField
+        - confidence
+      properties:
+        sourceName:
+          type: string
+        targetName:
+          type: string
+        description:
+          type: ['string', 'null']
+        relationshipType:
+          type: string
+          enum:
+            - hasOne
+            - hasMany
+            - manyToMany
+        sourceField:
+          type: ['string', 'null']
+        targetField:
+          type: ['string', 'null']
+        confidence:
+          oneOf:
+            - $ref: '#/components/schemas/concept-confidence'
+            - type: 'null'
+    concept-confidence:
+      title: concept-confidence
+      type: object
+      required:
+        - sourceQuality
+        - extractionCertainty
+        - completeness
+      properties:
+        sourceQuality:
+          type: number
+        extractionCertainty:
+          type: number
+        completeness:
+          type: number
     error-message:
       title: error-message
       type: object
@@ -3014,26 +3633,34 @@ components:
               type: string
       required:
         - error
-    url:
-      title: url
+    connector-error:
+      title: connector-error
+      description: An error from the external system a connector talks to.
       type: object
-      properties:
-        url:
-          type: string
-          minLength: 1
       required:
-        - url
+        - type
+        - details
+      properties:
+        type:
+          type: string
+          enum:
+            - authentication-failed
+            - authentication-unavailable
+        details:
+          type: string
     log-message:
       title: log-message
       type: object
       properties:
         level:
           type: string
+          description: Matched case-insensitively.
           enum:
             - error
             - warn
             - info
             - debug
+            - trace
             - trace
         message:
           type: string
@@ -3070,11 +3697,15 @@ components:
           type: string
           enum:
             - OAuth 2.0 code authorization
+            - OAuth 2.0 client credentials authorization
             - Google Service Account Key authorization
         details:
+          description: Empty for OAuth 2.0 client credentials authorization.
           oneOf:
             - $ref: '#/components/schemas/auth-schema-oauth2-details'
             - $ref: '#/components/schemas/auth-schema-google-service-account-details'
+            - type: object
+              maxProperties: 0
       required:
         - type
         - details
@@ -3090,7 +3721,17 @@ components:
           minLength: 1
       required:
         - authCode
-        - redirectUri
+    auth-oauth2-client-credentials-details:
+      title: auth-oauth2-client-credentials-details
+      type: object
+      properties:
+        clientId:
+          type: string
+        clientSecret:
+          type: string
+      required:
+        - clientId
+        - clientSecret
     auth-google-service-account-details:
       title: auth-google-service-account-details
       type: object
@@ -3108,10 +3749,12 @@ components:
           type: string
           enum:
             - OAuth 2.0 code authorization
+            - OAuth 2.0 client credentials authorization
             - Google Service Account Key authorization
         details:
           oneOf:
             - $ref: '#/components/schemas/auth-oauth2-details'
+            - $ref: '#/components/schemas/auth-oauth2-client-credentials-details'
             - $ref: '#/components/schemas/auth-google-service-account-details'
       required:
         - type
@@ -3584,7 +4227,24 @@ components:
         - totalCount
         - offset
         - limit
-  responses: {}
+  responses:
+    connector-bad-request:
+      description: |-
+        The connector config is invalid (plain-text message), or the request body
+        is not valid JSON (`error-message`).
+      content:
+        text/plain:
+          schema:
+            type: string
+        application/json:
+          schema:
+            $ref: '#/components/schemas/error-message'
+    connector-bad-gateway:
+      description: The connector could not authenticate against the external system.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/connector-error'
   securitySchemes:
     BearerAuth:
       type: http
