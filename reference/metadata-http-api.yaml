@@ -34,6 +34,7 @@ paths:
                   value:
                     metadata:
                       - datasetId: '133425/example'
+                        offset: null
                         tables:
                           - tableName: example
                             primaryKey: [ id ]
@@ -133,10 +134,21 @@ components:
       description: 'Dataset tables'
       type: object
       title: 'Dataset tables'
+      required:
+        - datasetId
+        - offset
+        - tables
       properties:
         datasetId:
           type: string
           minLength: 1
+        offset:
+          description: |-
+            The offset that incremental loads of the dataset continue from, or `null`
+            when the dataset has no offset.
+          oneOf:
+            - $ref: '#/components/schemas/offset-config'
+            - type: 'null'
         tables:
           type: array
           title: 'Datasets'
@@ -222,6 +234,56 @@ components:
             - hash
             - omit
             - nullify
+    offset-config:
+      description: Where a dataset's offset is read from, and how its value is chosen.
+      type: object
+      required:
+        - location
+        - selector
+      properties:
+        location:
+          $ref: '#/components/schemas/offset-location'
+        locationExpr:
+          type: string
+          description: An expression that derives the offset from the value at `location`.
+        selector:
+          type: string
+          enum: [greatest, latest]
+          description: |-
+            Which value becomes the offset: the greatest one, or the one from the
+            latest record.
+      example:
+        location:
+          type: str
+          loc: ['.data', '[:_]', '.updatedAt']
+        selector: greatest
+    offset-location:
+      description: |-
+        The type and location of the offset value. Exactly one of `loc` and
+        `injectedKey` is present.
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum: [num, str]
+          description: Whether the offset is a number or a string.
+        loc:
+          $ref: '#/components/schemas/data-loc'
+        injectedKey:
+          type: string
+          description: The key of a value that the source injects into each record.
+    data-loc:
+      description: |-
+        A location in a record, as a list of path fragments: `.name` (object field),
+        `[n]` (array index), `[:_]` (array elements), `[_:]` (array indices),
+        `{:_}` (object values) or `{_:}` (object keys).
+      type: array
+      items:
+        type: string
+        minLength: 1
+      example: ['.data', '.results', '[:_]', '.questionId']
     pipeline-datasets-properties:
       description: 'Datasets properties used in the in-band datasets in this pipeline'
       type: object
