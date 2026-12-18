@@ -860,8 +860,13 @@ paths:
         '204':
           description: No Content
         '400':
-          description: Bad Request
+          description: |-
+            No datasets were given (plain-text message), or the request body is not
+            valid JSON (`error-message`).
           content:
+            text/plain:
+              schema:
+                type: string
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
@@ -869,9 +874,18 @@ paths:
           description: Unauthorized
         '404':
           description: Pipeline not found. <or> Datasets not found.
-        '422':
-          description: Semantic error.
           content:
+            text/plain:
+              schema:
+                type: string
+        '422':
+          description: |-
+            The change cannot be applied to the pipeline (plain-text message), or the
+            request body does not match the schema (`error-message`).
+          content:
+            text/plain:
+              schema:
+                type: string
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
@@ -2800,13 +2814,14 @@ components:
         - $ref: '#/components/schemas/dataset-update-legacy'
     dataset-update-new:
       type: object
-      required: [action, dataset]
+      required: [action, datasets]
       properties:
         action:
           type: string
           enum: [add, remove, renew, abort]
-        dataset:
+        datasets:
           type: object
+          description: Load parameters per dataset, keyed by dataset id.
           minProperties: 1
           additionalProperties:
             $ref: '#/components/schemas/initial-load-params'
@@ -2826,7 +2841,31 @@ components:
             type: string
             minLength: 1
         loadParameters:
-          $ref: '#/components/schemas/initial-load-params'
+          description: |-
+            Load parameters for all listed datasets, with optional per-dataset
+            overrides. When omitted, `{"initialWrite": true}` is used.
+          allOf:
+            - $ref: '#/components/schemas/initial-load-params'
+            - type: object
+              properties:
+                datasetOverrides:
+                  type: object
+                  description: |-
+                    Per-dataset overrides, keyed by dataset id. Fields left out fall back
+                    to the shared load parameters.
+                  additionalProperties:
+                    type: object
+                    properties:
+                      initialWrite:
+                        type: boolean
+                      readRequired:
+                        type: boolean
+                      reusePreviousSchema:
+                        type: boolean
+                      reusePreviousPrimaryKey:
+                        $ref: '#/components/schemas/reuse-previous-primary-key'
+                      sampleParameters:
+                        $ref: '#/components/schemas/initial-load-params-message-limit'
     error-message:
       title: error-message
       type: object
