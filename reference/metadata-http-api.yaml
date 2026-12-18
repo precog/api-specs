@@ -193,20 +193,23 @@ components:
           type: string
           minLength: 1
         columnType:
-          oneOf:
-            - properties: {}
-              enum:
-                - boolean
-                - long
-                - double
-                - decimal
-                - localTime
-                - localDatetime
-                - localDate
-                - offsetDatetime
-                - string
+          type: string
+          enum:
+            - boolean
+            - long
+            - double
+            - decimal
+            - localTime
+            - localDatetime
+            - localDate
+            - offsetDatetime
+            - binary
+            - string
         maxObservedStringLength:
           type: integer
+          description: |-
+            The longest string observed in the column. Only present for `string`
+            columns, and only when a length was observed.
         piiHandling:
           description: >-
             Optional PII handling strategy for this column. When omitted, the column
