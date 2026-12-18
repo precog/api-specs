@@ -348,6 +348,18 @@ components:
               example: '600'
           additionalProperties:
             type: string
+        labels:
+          type: object
+          description: |-
+            Pod labels to add. Keys and values must be valid Kubernetes label keys and
+            values.
+          additionalProperties:
+            type: string
+        annotations:
+          type: object
+          description: Pod annotations to add.
+          additionalProperties:
+            type: string
 
     job-overrides:
       type: object
