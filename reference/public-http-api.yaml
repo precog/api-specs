@@ -2648,9 +2648,18 @@ components:
         components:
           type: array
           title: Primary key components
+          description: |-
+            The locations of the key's components in a record, each a list of path
+            fragments: `.name` (object field), `[n]` (array index), `[:_]` (array
+            elements), `[_:]` (array indices), `{:_}` (object values) or `{_:}`
+            (object keys).
+          minItems: 1
           items:
-            type: string
-            minLength: 1
+            type: array
+            items:
+              type: string
+              minLength: 1
+          example: [['.data', '.results', '[:_]', '.id']]
       required: [type, components]
     reuse-previous-primary-key:
       description: Legacy boolean or new strategy object.
@@ -2679,7 +2688,7 @@ components:
       examples:
         - { "type": "detect-anew" }
         - { "type": "reuse-previous" }
-        - { "type": "use-provided", "primaryKey": { "type": "strict", "components": ["$.path.to.id"] } }
+        - { "type": "use-provided", "primaryKey": { "type": "strict", "components": [[".path", ".to", ".id"]] } }
         - true
     pipeline-details:
       title: pipeline-details
