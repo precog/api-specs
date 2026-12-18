@@ -330,7 +330,17 @@ components:
             type: string
         podSpecFields:
           type: object
-          description: Simple PodSpec string fields (currently only priorityClassName is supported).
+          description: |-
+            Simple PodSpec string fields. Currently `priorityClassName` and
+            `activeDeadlineSeconds` are supported. `priorityClassName` must name an
+            existing PriorityClass. `activeDeadlineSeconds` is a whole number of seconds
+            given as a string, e.g. `"600"`; a value that is not a number is ignored.
+          properties:
+            priorityClassName:
+              type: string
+            activeDeadlineSeconds:
+              type: string
+              example: '600'
           additionalProperties:
             type: string
 
