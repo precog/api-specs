@@ -127,17 +127,7 @@ paths:
   /admin/overrides/domain/{domain}:
     parameters:
       - schema:
-          type: string
-          enum:
-            - reader
-            - schema
-            - transactor
-            - discovery
-            - writer
-            - statistic
-            - statistic-verifier
-            - theta-sketch-compute
-            - snowflake-semantic-model-publisher
+          $ref: '#/components/schemas/job-domain'
         name: domain
         in: path
         required: true
@@ -268,7 +258,8 @@ components:
         - statistic
         - statistic-verifier
         - theta-sketch-compute
-        - snowflake-semantic-model-publisher
+        - vectorizer
+        - connectivity-test
       description: |-
         The domain a job override applies to.
 
