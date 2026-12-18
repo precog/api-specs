@@ -91,26 +91,26 @@ paths:
                         primaryKey:
                           type: strict
                           components:
-                            - $.data.results[:_].questionId
-                            - $.data.results[:_].questionBankId
+                            - ['.data', '.results', '[:_]', '.questionId']
+                            - ['.data', '.results', '[:_]', '.questionBankId']
                       "70c7b714-7be3-11f0-a48c-2a65c4d820c0:/Survey Categories":
                         primaryKey:
                           type: strict
                           components:
-                            - $.data.results[:_].surveyCategoryId
-                            - $.data.results[:_].surveyId
+                            - ['.data', '.results', '[:_]', '.surveyCategoryId']
+                            - ['.data', '.results', '[:_]', '.surveyId']
                       "70c7b714-7be3-11f0-a48c-2a65c4d820c0:/Survey Templates":
                         primaryKey:
                           type: strict
                           components:
-                            - $.data.results[:_].surveyTemplateId
-                            - $.data.results[:_].surveyId
-                            - $.data.results[:_].id
+                            - ['.data', '.results', '[:_]', '.surveyTemplateId']
+                            - ['.data', '.results', '[:_]', '.surveyId']
+                            - ['.data', '.results', '[:_]', '.id']
                       "70c7b714-7be3-11f0-a48c-2a65c4d820c0:/Surveys":
                         primaryKey:
                           type: strict
                           components:
-                            - $.data.id
+                            - ['.data', '.id']
         '422':
           description: Returned when the pipeline does not have any in-band datasets
         '401':
@@ -315,9 +315,15 @@ components:
       description: 'Dataset properties for a particular dataset in a pipeline'
       type: object
       title: 'pipeline dataset properties'
+      required: [primaryKey]
       properties:
         primaryKey:
-          $ref: '#/components/schemas/primary-key-property'
+          description: |-
+            The dataset's primary key: the pipeline's key for the dataset if it has
+            one, otherwise the dataset's own. `null` when there is neither.
+          oneOf:
+            - $ref: '#/components/schemas/primary-key-property'
+            - type: 'null'
     primary-key-property:
       description: Primary key for a given dataset
       type: object
@@ -330,9 +336,10 @@ components:
         components:
           type: array
           title: Primary key components
+          description: The locations of the key's components in a record.
+          minItems: 1
           items:
-            type: string
-            minLength: 1
+            $ref: '#/components/schemas/data-loc'
       required: [type, components]
 
   securitySchemes:
