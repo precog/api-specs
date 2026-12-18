@@ -111,14 +111,14 @@ paths:
                           type: strict
                           components:
                             - ['.data', '.id']
-        '422':
-          description: Returned when the pipeline does not have any in-band datasets
         '401':
           description: Unauthorized
         '404':
           description: Pipeline not found.
       operationId: get-pipeline-id-dataset-properties
-      description: Get dataset properties for datasets in a particular pipeline.
+      description: |-
+        Get dataset properties for datasets in a particular pipeline.
+        `datasetProperties` is empty when the pipeline has no datasets.
 components:
   schemas:
     pipeline-metadata:
