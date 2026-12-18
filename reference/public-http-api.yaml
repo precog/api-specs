@@ -2216,6 +2216,164 @@ paths:
             Bad Gateway — the OCR or extraction service failed, or a
             `schema` request reached a deployment with no structured-output
             provider configured; the body carries the reason.
+  /concept-models:
+    get:
+      summary: List concept models
+      tags: []
+      operationId: get-concept-models
+      description: |-
+        List the concept models: platform-level, per-application semantic assets
+        that semantic-model generation consumes. Optionally filter by application.
+      parameters:
+        - schema:
+            type: string
+          in: query
+          name: application
+          description: Only list models for this application name.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/concept-model'
+        '401':
+          description: Unauthorized
+    post:
+      summary: Create or replace a concept model
+      tags: []
+      operationId: post-concept-models
+      description: Store the given concept model, replacing any model with the same id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/concept-model'
+      responses:
+        '201':
+          description: The stored model.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/concept-model'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
+        '401':
+          description: Unauthorized
+        '422':
+          description: The body is not a concept model.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
+  '/concept-models/{concept-model-id}':
+    parameters:
+      - schema:
+          type: string
+          minLength: 1
+        name: concept-model-id
+        in: path
+        required: true
+    get:
+      summary: Get a concept model
+      tags: []
+      operationId: get-concept-models-concept-model-id
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/concept-model'
+        '401':
+          description: Unauthorized
+        '404':
+          description: No concept model has this id.
+          content:
+            text/plain:
+              schema:
+                type: string
+    put:
+      summary: Replace a concept model
+      tags: []
+      operationId: put-concept-models-concept-model-id
+      description: Replace the concept model with this id. The body's `id` must match the path.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/concept-model'
+      responses:
+        '200':
+          description: The stored model.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/concept-model'
+        '400':
+          description: |-
+            The body's `id` does not match the path (plain-text message), or the body
+            is not valid JSON (`error-message`).
+          content:
+            text/plain:
+              schema:
+                type: string
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
+        '401':
+          description: Unauthorized
+        '422':
+          description: The body is not a concept model.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
+    delete:
+      summary: Delete a concept model
+      tags: []
+      operationId: delete-concept-models-concept-model-id
+      description: Delete the concept model with this id. Deleting a missing model also succeeds.
+      responses:
+        '204':
+          description: No Content
+        '401':
+          description: Unauthorized
+  '/concept-models/by-app/{app-name}/latest':
+    parameters:
+      - schema:
+          type: string
+        name: app-name
+        in: path
+        required: true
+    get:
+      summary: Get the latest ready concept model of an application
+      tags: []
+      operationId: get-concept-models-by-app-app-name-latest
+      description: Get the latest concept model in state `ready` for the application.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/concept-model'
+        '401':
+          description: Unauthorized
+        '404':
+          description: The application has no ready concept model.
+          content:
+            text/plain:
+              schema:
+                type: string
 components:
   schemas:
     connector:
@@ -3177,6 +3335,287 @@ components:
           - name: Authorization
             value: Bearer abc123
         body: '{"event":"load-succeeded"}'
+    concept-model:
+      title: concept-model
+      description: |-
+        A concept model for one application: its concepts, their fields, and the
+        relationships between them. Nullable fields may be left out of requests;
+        responses always include them, as `null` when unset.
+      type: object
+      required:
+        - id
+        - application
+        - generation
+        - previousGeneration
+        - state
+        - researchedAt
+        - concepts
+        - relationships
+      properties:
+        id:
+          type: string
+          minLength: 1
+        application:
+          type: object
+          required:
+            - name
+            - discoveredSources
+          properties:
+            name:
+              type: string
+              description: The application name, e.g. `github`.
+            discoveredSources:
+              type: array
+              minItems: 1
+              items:
+                $ref: '#/components/schemas/concept-research-source'
+        generation:
+          type: string
+          format: date-time
+          description: The model's version, as an instant.
+        previousGeneration:
+          type: ['string', 'null']
+          format: date-time
+          description: The generation this one was refined from.
+        state:
+          type: string
+          enum:
+            - pending_taxonomy
+            - ready
+          description: Only `ready` models are used downstream.
+        researchedAt:
+          type: ['string', 'null']
+          format: date-time
+        concepts:
+          type: array
+          items:
+            $ref: '#/components/schemas/concept'
+        relationships:
+          type: array
+          items:
+            $ref: '#/components/schemas/concept-relationship'
+    concept-research-source:
+      title: concept-research-source
+      description: A documentation source found while researching the application.
+      type: object
+      required:
+        - url
+        - sourceType
+        - docType
+        - qualityEstimate
+        - entitiesCovered
+        - description
+        - discoveredAt
+      properties:
+        url:
+          type: string
+        sourceType:
+          type: string
+          description: |-
+            One of `apiSpecification`, `apiDocumentation`, `productWebsite`, `guide`
+            or `supportArticle`; other values are kept as given.
+        docType:
+          type: string
+          description: |-
+            One of `openApiSpec`, `apiReference`, `guide`, `sdk` or `helpCenter`;
+            other values are kept as given.
+        qualityEstimate:
+          type: string
+          description: One of `high`, `medium` or `low`; other values are kept as given.
+        entitiesCovered:
+          type: array
+          items:
+            type: string
+        description:
+          type: ['string', 'null']
+        discoveredAt:
+          type: ['string', 'null']
+          format: date-time
+    concept:
+      title: concept
+      description: A domain entity of the application, e.g. Company, Contact or Ticket.
+      type: object
+      required:
+        - name
+        - description
+        - importance
+        - fields
+        - apiName
+        - categories
+        - confidence
+        - notes
+        - sourceRefs
+      properties:
+        name:
+          type: string
+        description:
+          type: ['string', 'null']
+        importance:
+          type: string
+          enum:
+            - primary
+            - secondary
+            - reference
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/concept-field'
+        apiName:
+          type: ['string', 'null']
+        categories:
+          type: array
+          items:
+            type: object
+            required:
+              - name
+              - affinity
+            properties:
+              name:
+                type: string
+              affinity:
+                type: number
+        confidence:
+          oneOf:
+            - $ref: '#/components/schemas/concept-confidence'
+            - type: 'null'
+        notes:
+          type: ['string', 'null']
+        sourceRefs:
+          type: array
+          items:
+            type: string
+    concept-field:
+      title: concept-field
+      description: An identifying or classifying attribute of a concept.
+      type: object
+      required:
+        - name
+        - description
+        - role
+        - dataType
+        - semanticCategory
+        - required
+        - nullable
+        - enumValues
+        - referenceTarget
+        - confidence
+        - evidence
+      properties:
+        name:
+          type: string
+        description:
+          type: ['string', 'null']
+        role:
+          type: string
+          enum:
+            - naturalIdentifier
+            - descriptiveIdentifier
+            - systemIdentifier
+            - classifying
+          description: |-
+            Requests may also use the legacy values `identifier`, `attribute`,
+            `measure`, `dimension` and `timestamp`.
+        dataType:
+          type: string
+          enum:
+            - string
+            - integer
+            - float
+            - boolean
+            - dateTime
+            - enum
+            - object
+            - array
+            - reference
+            - any
+        semanticCategory:
+          type: ['string', 'null']
+          enum:
+            - identifier
+            - name
+            - description
+            - status
+            - timestamp
+            - amount
+            - count
+            - url
+            - email
+            - phone
+            - address
+            - configuration
+            - metadata
+            - relationship
+            - content
+            - permission
+            - null
+        required:
+          type: ['boolean', 'null']
+        nullable:
+          type: ['boolean', 'null']
+        enumValues:
+          type: ['array', 'null']
+          items:
+            type: string
+        referenceTarget:
+          type: ['string', 'null']
+        confidence:
+          oneOf:
+            - $ref: '#/components/schemas/concept-confidence'
+            - type: 'null'
+        evidence:
+          type: ['array', 'null']
+          items:
+            type: string
+    concept-relationship:
+      title: concept-relationship
+      description: |-
+        A relationship between two concepts of the application. `sourceName` is the
+        parent (one side) and `targetName` the child (many side); `targetField` is the
+        child's foreign key to the parent's `sourceField`.
+      type: object
+      required:
+        - sourceName
+        - targetName
+        - description
+        - relationshipType
+        - sourceField
+        - targetField
+        - confidence
+      properties:
+        sourceName:
+          type: string
+        targetName:
+          type: string
+        description:
+          type: ['string', 'null']
+        relationshipType:
+          type: string
+          enum:
+            - hasOne
+            - hasMany
+            - manyToMany
+        sourceField:
+          type: ['string', 'null']
+        targetField:
+          type: ['string', 'null']
+        confidence:
+          oneOf:
+            - $ref: '#/components/schemas/concept-confidence'
+            - type: 'null'
+    concept-confidence:
+      title: concept-confidence
+      type: object
+      required:
+        - sourceQuality
+        - extractionCertainty
+        - completeness
+      properties:
+        sourceQuality:
+          type: number
+        extractionCertainty:
+          type: number
+        completeness:
+          type: number
     error-message:
       title: error-message
       type: object
