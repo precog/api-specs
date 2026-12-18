@@ -331,8 +331,8 @@ paths:
       responses:
         '202':
           description: The request to abort the dataset has been accepted. Use pipeline and pipeline load dataset status to monitor the progress of this dataset in loads/pipelines which this dataset is a part of.
-        '404':
-          description: The provided dataset does not exist in the system
+        '401':
+          description: Unauthorized
       description: Abort the loading of the given dataset in all loads
       operationId: abort-loading-for-dataset
   /destinations:
@@ -1339,6 +1339,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
+        '500':
+          description: The job was started but could not be read back.
     get:
       operationId: get-semantic-model-generation-jobs
       summary: List semantic-model generation jobs
@@ -1402,9 +1404,9 @@ paths:
         '404':
           description: No semantic-model generation job exists with the given ID.
           content:
-            application/json:
+            text/plain:
               schema:
-                $ref: '#/components/schemas/error-message'
+                type: string
 
   /data-model/relationship-candidates:
     get:
@@ -1441,6 +1443,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/relationship-candidate-list'
+        '400':
+          description: |-
+            A query parameter is missing (`error-message`) or invalid (plain-text
+            message).
+          content:
+            text/plain:
+              schema:
+                type: string
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-message'
         '401':
           description: Unauthorized
         '404':
