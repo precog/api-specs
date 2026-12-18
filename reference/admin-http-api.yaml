@@ -270,7 +270,7 @@ components:
         Matches when any populated field matches.
         Fields are checked in priority order: datasetIds (highest), pipelineIds,
         sourceIds, destinationIds, datasetPaths, sourceKindNames,
-        destinationKindNames, and tenantIds (lowest).
+        destinationKindNames, tenantIds, and tags (lowest).
       properties:
         datasetIds:
           type: array
@@ -302,6 +302,11 @@ components:
             type: string
         tenantIds:
           type: array
+          items:
+            type: string
+        tags:
+          type: array
+          description: Job tags to match, such as `duration:short` or `memory:m`.
           items:
             type: string
 
