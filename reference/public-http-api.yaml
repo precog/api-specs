@@ -1744,6 +1744,69 @@ paths:
         '404':
           description: Pipeline not found
       description: Get email addresses associated with the pipeline.
+  /loads/history:
+    get:
+      summary: Download pipeline load history
+      tags: []
+      operationId: get-loads-history
+      description: |-
+        Download the tenant's pipeline loads as a CSV attachment named
+        `precog-pipeline-load-history.csv`, optionally limited to loads in a time
+        range. At most 10000 loads are returned.
+      parameters:
+        - schema:
+            type: integer
+            format: int64
+          in: query
+          name: since
+          description: Lower bound, in epoch milliseconds. Cannot be combined with `from`.
+        - schema:
+            type: integer
+            format: int64
+          in: query
+          name: from
+          description: Lower bound, in epoch milliseconds. Cannot be combined with `since`.
+        - schema:
+            type: integer
+            format: int64
+          in: query
+          name: to
+          description: Upper bound, in epoch milliseconds.
+        - schema:
+            type: integer
+            format: int64
+            maximum: 10000
+            default: 10000
+          in: query
+          name: limit
+          description: The maximum number of loads to return; values above 10000 are capped.
+      responses:
+        '200':
+          description: |-
+            One row per load, with the header row
+            `id,type,pipelineId,state,requestedAt,terminatedAt`. `state` is one of
+            `accepted`, `errored`, `failed`, `loading` or `succeeded`; times are
+            ISO-8601 instants, and `terminatedAt` is empty while the load runs.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+              example: attachment; filename="precog-pipeline-load-history.csv"
+          content:
+            text/csv:
+              schema:
+                type: string
+              example: |
+                id,type,pipelineId,state,requestedAt,terminatedAt
+                0f9c1e2a-6b1d-4f6e-9a55-1f2d3c4b5a69,standard,a864cb9a-7be2-11f0-aa5e-2a65c4d820c0,succeeded,2026-12-01T09:00:00Z,2026-12-01T09:04:12Z
+        '400':
+          description: Both `since` and `from` were given.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          description: Unauthorized
   '/loads/{load-id}/metrics':
     parameters:
       - schema:
