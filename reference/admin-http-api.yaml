@@ -36,6 +36,10 @@ paths:
                 description: The newly created JobOverridesId.
         '401':
           description: Unauthorized
+        '403':
+          description: Forbidden (read-only token).
+        '422':
+          $ref: '#/components/responses/invalid-overrides'
 
   /admin/overrides/{id}:
     parameters:
@@ -77,8 +81,12 @@ paths:
           description: Override replaced successfully.
         '401':
           description: Unauthorized
+        '403':
+          description: Forbidden (read-only token).
         '404':
           description: No override entry with the given id exists.
+        '422':
+          $ref: '#/components/responses/invalid-overrides'
     delete:
       summary: Delete a job override.
       description: Delete the override entry identified by id.
@@ -88,6 +96,8 @@ paths:
           description: Override deleted successfully.
         '401':
           description: Unauthorized
+        '403':
+          description: Forbidden (read-only token).
         '404':
           description: No override entry with the given id exists.
 
@@ -121,6 +131,8 @@ paths:
           description: AppliesTo appended successfully.
         '401':
           description: Unauthorized
+        '403':
+          description: Forbidden (read-only token).
         '404':
           description: No override entry with the given id exists.
 
@@ -225,6 +237,16 @@ paths:
           description: The pipeline has no schedule.
 
 components:
+  responses:
+    invalid-overrides:
+      description: |-
+        The override is invalid: a label key or value is not a valid Kubernetes
+        label, or `podSpecFields.priorityClassName` names a PriorityClass that does
+        not exist.
+      content:
+        text/plain:
+          schema:
+            type: string
   schemas:
     max-run-time:
       type: string
