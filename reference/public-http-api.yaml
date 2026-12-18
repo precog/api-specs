@@ -1846,10 +1846,12 @@ paths:
       summary: Extract Document
       operationId: post-document-extractions
       description: >-
-        Synchronous single-document extraction: OCRs one PDF and answers the
-        requested fields, in the same request. The document goes in a form
-        part named `file` (its part `Content-Type` must be
-        `application/pdf`), accompanied by exactly one of two shapes: a
+        Synchronous document extraction: OCRs one PDF, or each PDF in a ZIP
+        archive, and answers the requested fields, in the same request. The
+        document goes in a form part named `file` (its part `Content-Type`
+        must be `application/pdf`, `application/zip` or
+        `application/x-zip-compressed`), accompanied by exactly one of two
+        shapes: a
         `prompts` part — a JSON object mapping each field to emit to the
         question answering it, with at least one field, answered as a JSON
         object holding exactly the prompted fields with `null` where the
@@ -1876,7 +1878,9 @@ paths:
                 file:
                   type: string
                   format: binary
-                  description: The PDF to extract from.
+                  description: >-
+                    The PDF to extract from, or a ZIP archive of PDFs to extract
+                    from one by one.
                 prompts:
                   type: string
                   description: >-
@@ -1901,8 +1905,11 @@ paths:
       responses:
         '200':
           description: >-
-            The extracted values, one per prompted field, `null` where the
-            document does not answer.
+            For a PDF, the extracted values, one per prompted field, `null`
+            where the document does not answer. For a ZIP archive, a stream of
+            newline-delimited JSON records, one per PDF as it completes; a
+            failure ends the stream with an error record after any earlier
+            results.
           content:
             application/json:
               schema:
@@ -1915,6 +1922,39 @@ paths:
                     vendor: Meridian Cooling Services Ltd
                     total_amount: USD 4,875.50
                     execution_date: null
+            application/x-ndjson:
+              schema:
+                description: >-
+                  One record per line. A result record has `response`; an error
+                  record has `error` and `status` instead.
+                type: object
+                properties:
+                  response:
+                    type: object
+                    additionalProperties: true
+                    description: The extracted values for one PDF.
+                  error:
+                    type: string
+                  status:
+                    type: integer
+                    description: The HTTP-like status of the failure, e.g. 500.
+                  file_path:
+                    type: ['string', 'null']
+                  uploaded:
+                    type: integer
+                    description: Passed through from the OCR service when it reports one.
+                  archive_entry:
+                    type: string
+                    description: The PDF's name within the archive.
+                  archive_entry_index:
+                    type: integer
+                    minimum: 0
+                    description: >-
+                      The PDF's zero-based position among the archive's
+                      non-directory entries; distinguishes entries with
+                      duplicate names.
+                required:
+                  - file_path
         '400':
           description: >-
             Bad Request — a form part is missing, both or neither of
@@ -1931,7 +1971,8 @@ paths:
         '415':
           description: >-
             Unsupported Media Type — the `file` part's `Content-Type` is not
-            `application/pdf`.
+            `application/pdf`, `application/zip` or
+            `application/x-zip-compressed`.
         '502':
           description: >-
             Bad Gateway — the OCR or extraction service failed, or a
