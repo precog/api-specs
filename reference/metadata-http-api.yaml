@@ -38,6 +38,7 @@ paths:
                         tables:
                           - tableName: example
                             primaryKey: [ id ]
+                            foreignKeys: {}
                             columns:
                               - columnName: id
                                 columnType: string
@@ -124,6 +125,8 @@ components:
       description: 'Tables in this pipeline'
       type: object
       title: 'Pipeline metadata'
+      required:
+        - metadata
       properties:
         metadata:
           type: array
@@ -152,28 +155,37 @@ components:
         tables:
           type: array
           title: 'Datasets'
+          minItems: 1
           items:
             $ref: '#/components/schemas/table'
     table:
       description: 'Table schema'
       type: object
       title: 'Table schema'
+      required:
+        - tableName
+        - foreignKeys
+        - columns
       properties:
         tableName:
           type: string
           minLength: 1
         primaryKey:
+          description: The primary key columns. Omitted when the table has no primary key.
           type: array
           uniqueItems: true
+          minItems: 1
           items:
             type: string
         foreignKeys:
+          description: Foreign keys, keyed by the name of the table they reference.
           type: object
           additionalProperties:
             $ref: '#/components/schemas/foreignKey'
         columns:
           type: array
           title: 'Columns'
+          minItems: 1
           items:
             $ref: '#/components/schemas/column'
     foreignKey:
@@ -185,11 +197,13 @@ components:
       properties:
         local:
           type: array
+          minItems: 1
           items:
             type: string
             minLength: 1
         reference:
           type: array
+          minItems: 1
           items:
             type: string
             minLength: 1
