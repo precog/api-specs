@@ -54,25 +54,25 @@ paths:
               schema:
                 $ref: '#/components/schemas/connector-listing'
         '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
+          $ref: '#/components/responses/connector-bad-request'
         '401':
           description: Unauthorized
+        '404':
+          description: The source kind, or the source validation, was not found.
+          content:
+            text/plain:
+              schema:
+                type: string
         '422':
-          description: Source kind unsupported or other semantic error.
+          description: |-
+            The source kind is unavailable (no body), or the request body does not
+            match the schema.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
         '502':
-          description: Problematic Request to External Server
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
+          $ref: '#/components/responses/connector-bad-gateway'
       description: |-
         Configure a new source, either from a kind and config, or from a successful
         source validation (see `POST /kinds/source/validations`).
@@ -187,27 +187,25 @@ paths:
               schema:
                 $ref: '#/components/schemas/connector-listing'
         '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
+          $ref: '#/components/responses/connector-bad-request'
         '401':
           description: Unauthorized
         '404':
-          description: Source not found.
+          description: Source or source kind not found.
+          content:
+            text/plain:
+              schema:
+                type: string
         '422':
-          description: Source kind unsupported or other semantic error.
+          description: |-
+            The source kind is unavailable (no body), or the request body does not
+            match the schema.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
         '502':
-          description: Problematic Request to External Server
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
+          $ref: '#/components/responses/connector-bad-gateway'
       description: Redefine an existing source.
       requestBody:
         content:
@@ -383,19 +381,26 @@ paths:
                     kindId: '14'
                     name: 'Account: Precog, Database: Raw, Region: west-us-2.azure'
         '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
+          $ref: '#/components/responses/connector-bad-request'
         '401':
           description: Unauthorized
-        '422':
-          description: Destination kind unsupported or other semantic error.
+        '404':
+          description: The destination kind was not found.
           content:
+            text/plain:
+              schema:
+                type: string
+        '422':
+          description: The kind is unavailable, or the request body does not match the schema.
+          content:
+            text/plain:
+              schema:
+                type: string
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
+        '502':
+          $ref: '#/components/responses/connector-bad-gateway'
       description: Configure a new destination.
       requestBody:
         content:
@@ -447,27 +452,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/connector-listing'
         '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
+          $ref: '#/components/responses/connector-bad-request'
         '401':
           description: Unauthorized
         '404':
-          description: Destination not found.
-        '422':
-          description: Destination kind unsupported or other semantic error.
+          description: Destination or destination kind not found.
           content:
+            text/plain:
+              schema:
+                type: string
+        '422':
+          description: The kind is unavailable, or the request body does not match the schema.
+          content:
+            text/plain:
+              schema:
+                type: string
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
         '502':
-          description: Problematic Request to External Server
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
+          $ref: '#/components/responses/connector-bad-gateway'
       description: Redefine an existing destination.
       requestBody:
         content:
@@ -589,21 +593,28 @@ paths:
                   - $ref: '#/components/schemas/connectivity-result-failed'
                   - $ref: '#/components/schemas/connectivity-result-errored'
         '400':
-          description: Bad Request
+          $ref: '#/components/responses/connector-bad-request'
+        '401':
+          description: Unauthorized
+        '404':
+          description: The source kind was not found.
           content:
+            text/plain:
+              schema:
+                type: string
+        '422':
+          description: The kind is unavailable, or the request body does not match the schema.
+          content:
+            text/plain:
+              schema:
+                type: string
             application/json:
               schema:
                 $ref: '#/components/schemas/error-message'
-        '401':
-          description: Unauthorized
         '501':
           description: Source connectivity testing is not available on this deployment.
         '502':
-          description: Problematic Request to External Server
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-message'
+          $ref: '#/components/responses/connector-bad-gateway'
   /kinds/destination:
     get:
       summary: Get destination kinds
@@ -2759,6 +2770,21 @@ components:
               type: string
       required:
         - error
+    connector-error:
+      title: connector-error
+      description: An error from the external system a connector talks to.
+      type: object
+      required:
+        - type
+        - details
+      properties:
+        type:
+          type: string
+          enum:
+            - authentication-failed
+            - authentication-unavailable
+        details:
+          type: string
     log-message:
       title: log-message
       type: object
@@ -3336,7 +3362,24 @@ components:
         - totalCount
         - offset
         - limit
-  responses: {}
+  responses:
+    connector-bad-request:
+      description: |-
+        The connector config is invalid (plain-text message), or the request body
+        is not valid JSON (`error-message`).
+      content:
+        text/plain:
+          schema:
+            type: string
+        application/json:
+          schema:
+            $ref: '#/components/schemas/error-message'
+    connector-bad-gateway:
+      description: The connector could not authenticate against the external system.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/connector-error'
   securitySchemes:
     BearerAuth:
       type: http
